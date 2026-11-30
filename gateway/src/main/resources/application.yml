@@ -1,0 +1,20 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: gateway
+  data:
+    redis:
+      host: localhost
+      port: 6380
+
+gateway:
+  upstream:
+    uri: http://localhost:9000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
