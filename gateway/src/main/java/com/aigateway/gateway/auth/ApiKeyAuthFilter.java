@@ -1,0 +1,104 @@
+package com.aigateway.gateway.auth;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.cloud.gateway.filter.GlobalFilter;
+import org.springframework.core.Ordered;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Map;
+
+@Component
+public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
+
+    public static final String API_KEY_HEADER = "X-API-Key";
+    public static final String CLIENT_ID_HEADER = "X-Client-Id";
+    public static final String CLIENT_PLAN_HEADER = "X-Client-Plan";
+
+    private static final Logger log = LoggerFactory.getLogger(ApiKeyAuthFilter.class);
+    private static final String KEY_PREFIX = "gw:key:";
+    private static final Duration LOOKUP_TIMEOUT = Duration.ofMillis(250);
+
+    private final ReactiveStringRedisTemplate redis;
+
+    public ApiKeyAuthFilter(ReactiveStringRedisTemplate redis) {
+        this.redis = redis;
+    }
+
+    /** Result of the Redis lookup, so errors are handled apart from the proxied request. */
+    private record Lookup(ClientIdentity identity, boolean unavailable) {}
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        String apiKey = exchange.getRequest().getHeaders().getFirst(API_KEY_HEADER);
+        if (apiKey == null || apiKey.isBlank()) {
+            return reject(exchange, HttpStatus.UNAUTHORIZED, "missing_api_key",
+                    "Send your API key in the X-API-Key header");
+        }
+
+        String redisKey = KEY_PREFIX + ApiKeyHasher.sha256Hex(apiKey.trim());
+
+        return redis.opsForHash().entries(redisKey)
+                .collectMap(e -> String.valueOf(e.getKey()), e -> String.valueOf(e.getValue()))
+                .timeout(LOOKUP_TIMEOUT)
+                .map(entry -> entry.isEmpty()
+                        ? new Lookup(null, false)
+                        : new Lookup(ClientIdentity.fromRedis(entry), false))
+                .onErrorResume(ex -> {
+                    log.error("API key lookup failed: {}", ex.toString());
+                    return Mono.just(new Lookup(null, true));
+                })
+                .flatMap(lookup -> {
+                    if (lookup.unavailable()) {
+                        return reject(exchange, HttpStatus.SERVICE_UNAVAILABLE, "auth_unavailable",
+                                "Authentication is temporarily unavailable");
+                    }
+                    if (lookup.identity() == null) {
+                        return reject(exchange, HttpStatus.UNAUTHORIZED, "invalid_api_key",
+                                "The API key is not valid");
+                    }
+                    return chain.filter(authenticated(exchange, lookup.identity()));
+                });
+    }
+
+    private ServerWebExchange authenticated(ServerWebExchange exchange, ClientIdentity identity) {
+        var request = exchange.getRequest().mutate()
+                .headers(headers -> {
+                    headers.remove(API_KEY_HEADER);       // upstream never sees the key
+                    headers.remove(CLIENT_ID_HEADER);     // drop anything the caller tried to spoof
+                    headers.remove(CLIENT_PLAN_HEADER);
+                    headers.set(CLIENT_ID_HEADER, identity.clientId());
+                    headers.set(CLIENT_PLAN_HEADER, identity.plan());
+                })
+                .build();
+        ServerWebExchange mutated = exchange.mutate().request(request).build();
+        mutated.getAttributes().put(ClientIdentity.ATTRIBUTE, identity);
+        return mutated;
+    }
+
+    private Mono<Void> reject(ServerWebExchange exchange, HttpStatus status, String code, String message) {
+        var response = exchange.getResponse();
+        response.setStatusCode(status);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        if (status == HttpStatus.UNAUTHORIZED) {
+            response.getHeaders().set(HttpHeaders.WWW_AUTHENTICATE, "ApiKey realm=\"gateway\"");
+        }
+        String json = "{\"error\":\"" + code + "\",\"message\":\"" + message + "\"}";
+        byte[] body = json.getBytes(StandardCharsets.UTF_8);
+        return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
+    }
+
+    @Override
+    public int getOrder() {
+        return -100;
+    }
+}
