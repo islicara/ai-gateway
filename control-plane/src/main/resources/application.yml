@@ -1,0 +1,20 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: control-plane
+  datasource:
+    url: jdbc:postgresql://localhost:5433/gateway
+    username: gateway
+    password: gateway
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: localhost
+      port: 6380
