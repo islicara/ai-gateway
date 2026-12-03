@@ -21,3 +21,13 @@ Host ports: Postgres 5433, Redis 6380 (chosen to avoid clashes with other local 
 
 ## Known limitations
 - If Redis is unavailable right after a database commit, Redis and Postgres can diverge until a reconciliation job exists.
+
+## Rate limiting (M3)
+Each client is limited by a token bucket: capacity is the plan burst, refill is requests per minute divided by 60. State lives in Redis and is updated by an atomic Lua script, so it is shared across gateway instances.
+
+- Over the limit: `429` with `Retry-After` (seconds), `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+- Allowed responses also carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+- The limiter fails open: if it errors or exceeds 100 ms, the request is admitted and a warning is logged.
+- Design notes: `docs/adr/003-rate-limiting.md`.
+
+Plans: `free` is 60 requests per minute with burst 20, `pro` is 600 per minute with burst 200.
