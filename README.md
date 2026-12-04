@@ -31,3 +31,10 @@ Each client is limited by a token bucket: capacity is the plan burst, refill is 
 - Design notes: `docs/adr/003-rate-limiting.md`.
 
 Plans: `free` is 60 requests per minute with burst 20, `pro` is 600 per minute with burst 200.
+
+## Traffic statistics (M4)
+The gateway records per-client traffic in one-minute buckets in Redis: request count, client errors, server errors, rate-limited requests, total latency, and the number of distinct paths. Recording happens after the response and never delays a request; failures are logged and dropped.
+
+- Inspect a client: `GET /admin/clients/{id}/stats?minutes=5` (1 to 60 minutes, oldest first, empty minutes are zeros).
+- Only authenticated requests are recorded.
+- Key layout: `docs/redis-keys.md`. Design notes: `docs/adr/004-traffic-statistics.md`.
