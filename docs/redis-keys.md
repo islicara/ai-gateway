@@ -5,5 +5,8 @@
 | `gw:key:{sha256(apiKey)}` | hash: clientId, plan, rpm, burst | control-plane | gateway | none (deleted on revoke) |
 | `gw:limit:{clientId}` | hash: rpm, burst, score, updatedAt | scorer | gateway | 60s (expiry means back to plan default) |
 | `gw:bucket:{clientId}` | hash: tokens, ts | gateway (Lua) | gateway | 2x refill time |
-| `gw:stats:{clientId}:{epochMinute}` | hash: req, e4xx, e5xx, bytes | gateway | scorer | 1h |
-| `gw:paths:{clientId}:{epochMinute}` | HyperLogLog of distinct paths | gateway | scorer | 1h |
+| `gw:stats:{clientId}:{minute}` | hash: req, err4xx, err5xx, limited, latency_ms | gateway (Lua) | control-plane | 1h |
+| `gw:paths:{clientId}:{minute}` | HyperLogLog of distinct request paths | gateway (Lua) | control-plane | 1h |
+| `gw:active` | sorted set: clientId scored by last seen epoch second | gateway (Lua) | scorer | entries older than 1h pruned on write |
+
+`minute` is the Redis server time in seconds divided by 60 (integer division).
