@@ -1,6 +1,8 @@
 package com.aigateway.gateway.ratelimit;
 
 import com.aigateway.gateway.auth.ClientIdentity;
+import com.aigateway.gateway.http.RequestIds;
+import com.aigateway.gateway.metrics.GatewayMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -25,9 +27,11 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
     private static final Duration LIMITER_TIMEOUT = Duration.ofMillis(100);
 
+    private final GatewayMetrics metrics;
     private final ClientRateLimiter limiter;
 
-    public RateLimitFilter(ClientRateLimiter limiter) {
+    public RateLimitFilter(GatewayMetrics metrics, ClientRateLimiter limiter) {
+        this.metrics = metrics;
         this.limiter = limiter;
     }
 
@@ -41,8 +45,8 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         return limiter.tryAcquire(identity.clientId(), identity.rpm(), identity.burst())
                 .timeout(LIMITER_TIMEOUT)
                 .onErrorResume(ex -> {
-                    log.warn("rate limiter unavailable, admitting request client={} cause={}",
-                            identity.clientId(), ex.toString());
+                    log.warn("rate limiter unavailable, admitting request request_id={} client={} cause={}",
+                            RequestIds.of(exchange), identity.clientId(), ex.toString());
                     return Mono.just(ClientRateLimiter.Decision.failOpen());
                 })
                 .flatMap(decision -> apply(exchange, chain, identity, decision));
@@ -50,6 +54,8 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
 
     private Mono<Void> apply(ServerWebExchange exchange, GatewayFilterChain chain,
                              ClientIdentity identity, ClientRateLimiter.Decision decision) {
+        metrics.rateLimitDecision(identity.plan(), outcome(decision));
+
         HttpHeaders headers = exchange.getResponse().getHeaders();
         if (!decision.degraded()) {
             headers.set(LIMIT_HEADER, String.valueOf(identity.rpm()));
@@ -61,6 +67,13 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         long retryAfterSeconds = Math.max(1, (decision.retryAfterMillis() + 999) / 1000);
         headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds));
         return reject(exchange);
+    }
+
+    private static String outcome(ClientRateLimiter.Decision decision) {
+        if (decision.degraded()) {
+            return "fail_open";
+        }
+        return decision.allowed() ? "allowed" : "rejected";
     }
 
     private Mono<Void> reject(ServerWebExchange exchange) {

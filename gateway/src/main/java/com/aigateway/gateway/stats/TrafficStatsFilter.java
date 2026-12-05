@@ -1,6 +1,8 @@
 package com.aigateway.gateway.stats;
 
 import com.aigateway.gateway.auth.ClientIdentity;
+import com.aigateway.gateway.http.RequestIds;
+import com.aigateway.gateway.metrics.GatewayMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -20,9 +22,11 @@ public class TrafficStatsFilter implements GlobalFilter, Ordered {
     private static final Duration RECORD_TIMEOUT = Duration.ofMillis(500);
     private static final int MAX_PATH_LENGTH = 256;
 
+    private final GatewayMetrics metrics;
     private final TrafficStatsRecorder recorder;
 
-    public TrafficStatsFilter(TrafficStatsRecorder recorder) {
+    public TrafficStatsFilter(GatewayMetrics metrics, TrafficStatsRecorder recorder) {
+        this.metrics = metrics;
         this.recorder = recorder;
     }
 
@@ -43,7 +47,9 @@ public class TrafficStatsFilter implements GlobalFilter, Ordered {
             recorder.record(identity.clientId(), path, status == null ? 0 : status.value(), latencyMillis)
                     .timeout(RECORD_TIMEOUT)
                     .onErrorResume(ex -> {
-                        log.warn("traffic stats not recorded client={} cause={}", identity.clientId(), ex.toString());
+                        metrics.statsDropped();
+                        log.warn("traffic stats not recorded request_id={} client={} cause={}",
+                                RequestIds.of(exchange), identity.clientId(), ex.toString());
                         return Mono.empty();
                     })
                     .subscribe();

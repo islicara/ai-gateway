@@ -1,6 +1,8 @@
 package com.aigateway.gateway.ratelimit;
 
 import com.aigateway.gateway.auth.ClientIdentity;
+import com.aigateway.gateway.metrics.GatewayMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -16,7 +18,7 @@ class RateLimitFilterTest {
 
     @Test
     void forwardsAllowedRequestWithRateLimitHeaders() {
-        RateLimitFilter filter = new RateLimitFilter((clientId, rpm, burst) ->
+        RateLimitFilter filter = new RateLimitFilter(new GatewayMetrics(new SimpleMeterRegistry()), (clientId, rpm, burst) ->
                 Mono.just(new ClientRateLimiter.Decision(true, 9, 0, false)));
         MockServerWebExchange exchange = exchangeWithIdentity();
         AtomicBoolean forwarded = new AtomicBoolean();
@@ -33,7 +35,7 @@ class RateLimitFilterTest {
 
     @Test
     void rejectsWhenLimitExceeded() {
-        RateLimitFilter filter = new RateLimitFilter((clientId, rpm, burst) ->
+        RateLimitFilter filter = new RateLimitFilter(new GatewayMetrics(new SimpleMeterRegistry()), (clientId, rpm, burst) ->
                 Mono.just(new ClientRateLimiter.Decision(false, 0, 2500, false)));
         MockServerWebExchange exchange = exchangeWithIdentity();
         AtomicBoolean forwarded = new AtomicBoolean();
@@ -51,7 +53,7 @@ class RateLimitFilterTest {
 
     @Test
     void failsOpenWhenLimiterErrors() {
-        RateLimitFilter filter = new RateLimitFilter((clientId, rpm, burst) ->
+        RateLimitFilter filter = new RateLimitFilter(new GatewayMetrics(new SimpleMeterRegistry()), (clientId, rpm, burst) ->
                 Mono.error(new IllegalStateException("redis down")));
         MockServerWebExchange exchange = exchangeWithIdentity();
         AtomicBoolean forwarded = new AtomicBoolean();
@@ -68,7 +70,7 @@ class RateLimitFilterTest {
     @Test
     void skipsLimiterWhenNoIdentity() {
         AtomicBoolean limiterCalled = new AtomicBoolean();
-        RateLimitFilter filter = new RateLimitFilter((clientId, rpm, burst) -> {
+        RateLimitFilter filter = new RateLimitFilter(new GatewayMetrics(new SimpleMeterRegistry()), (clientId, rpm, burst) -> {
             limiterCalled.set(true);
             return Mono.just(new ClientRateLimiter.Decision(true, 1, 0, false));
         });
