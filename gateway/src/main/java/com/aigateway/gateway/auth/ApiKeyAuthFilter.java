@@ -1,5 +1,7 @@
 package com.aigateway.gateway.auth;
 
+import com.aigateway.gateway.http.RequestIds;
+import com.aigateway.gateway.metrics.GatewayMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -15,7 +17,6 @@ import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Map;
 
 @Component
 public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
@@ -28,13 +29,14 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
     private static final String KEY_PREFIX = "gw:key:";
     private static final Duration LOOKUP_TIMEOUT = Duration.ofMillis(250);
 
+    private final GatewayMetrics metrics;
     private final ReactiveStringRedisTemplate redis;
 
-    public ApiKeyAuthFilter(ReactiveStringRedisTemplate redis) {
+    public ApiKeyAuthFilter(GatewayMetrics metrics, ReactiveStringRedisTemplate redis) {
+        this.metrics = metrics;
         this.redis = redis;
     }
 
-    /** Result of the Redis lookup, so errors are handled apart from the proxied request. */
     private record Lookup(ClientIdentity identity, boolean unavailable) {}
 
     @Override
@@ -54,7 +56,7 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
                         ? new Lookup(null, false)
                         : new Lookup(ClientIdentity.fromRedis(entry), false))
                 .onErrorResume(ex -> {
-                    log.error("API key lookup failed: {}", ex.toString());
+                    log.error("api key lookup failed request_id={} cause={}", RequestIds.of(exchange), ex.toString());
                     return Mono.just(new Lookup(null, true));
                 })
                 .flatMap(lookup -> {
@@ -73,8 +75,8 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
     private ServerWebExchange authenticated(ServerWebExchange exchange, ClientIdentity identity) {
         var request = exchange.getRequest().mutate()
                 .headers(headers -> {
-                    headers.remove(API_KEY_HEADER);       // upstream never sees the key
-                    headers.remove(CLIENT_ID_HEADER);     // drop anything the caller tried to spoof
+                    headers.remove(API_KEY_HEADER);
+                    headers.remove(CLIENT_ID_HEADER);
                     headers.remove(CLIENT_PLAN_HEADER);
                     headers.set(CLIENT_ID_HEADER, identity.clientId());
                     headers.set(CLIENT_PLAN_HEADER, identity.plan());
@@ -86,6 +88,7 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
     }
 
     private Mono<Void> reject(ServerWebExchange exchange, HttpStatus status, String code, String message) {
+        metrics.authRejected(code);
         var response = exchange.getResponse();
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);

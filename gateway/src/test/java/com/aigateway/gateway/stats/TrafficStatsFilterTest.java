@@ -1,6 +1,8 @@
 package com.aigateway.gateway.stats;
 
 import com.aigateway.gateway.auth.ClientIdentity;
+import com.aigateway.gateway.metrics.GatewayMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -21,7 +23,7 @@ class TrafficStatsFilterTest {
     @Test
     void recordsAuthenticatedRequestWithFinalStatus() {
         List<Call> calls = new ArrayList<>();
-        TrafficStatsFilter filter = new TrafficStatsFilter((clientId, path, status, latency) -> {
+        TrafficStatsFilter filter = new TrafficStatsFilter(new GatewayMetrics(new SimpleMeterRegistry()), (clientId, path, status, latency) -> {
             calls.add(new Call(clientId, path, status));
             return Mono.empty();
         });
@@ -38,7 +40,7 @@ class TrafficStatsFilterTest {
     @Test
     void skipsRequestsWithoutIdentity() {
         List<Call> calls = new ArrayList<>();
-        TrafficStatsFilter filter = new TrafficStatsFilter((clientId, path, status, latency) -> {
+        TrafficStatsFilter filter = new TrafficStatsFilter(new GatewayMetrics(new SimpleMeterRegistry()), (clientId, path, status, latency) -> {
             calls.add(new Call(clientId, path, status));
             return Mono.empty();
         });
@@ -51,7 +53,7 @@ class TrafficStatsFilterTest {
 
     @Test
     void recorderFailureDoesNotAffectResponse() {
-        TrafficStatsFilter filter = new TrafficStatsFilter((clientId, path, status, latency) ->
+        TrafficStatsFilter filter = new TrafficStatsFilter(new GatewayMetrics(new SimpleMeterRegistry()), (clientId, path, status, latency) ->
                 Mono.error(new IllegalStateException("redis down")));
         MockServerWebExchange exchange = exchange("/api/orders", true);
 
@@ -66,7 +68,7 @@ class TrafficStatsFilterTest {
     @Test
     void truncatesVeryLongPaths() {
         List<Call> calls = new ArrayList<>();
-        TrafficStatsFilter filter = new TrafficStatsFilter((clientId, path, status, latency) -> {
+        TrafficStatsFilter filter = new TrafficStatsFilter(new GatewayMetrics(new SimpleMeterRegistry()), (clientId, path, status, latency) -> {
             calls.add(new Call(clientId, path, status));
             return Mono.empty();
         });
