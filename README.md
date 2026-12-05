@@ -22,6 +22,37 @@ Host ports: Postgres 5433, Redis 6380 (chosen to avoid clashes with other local 
 ## Known limitations
 - If Redis is unavailable right after a database commit, Redis and Postgres can diverge until a reconciliation job exists.
 
+## Gateway (M2)
+The gateway (port 8090) authenticates requests with an API key and forwards `/api/**` to the configured upstream.
+
+    # dev upstream that echoes what it receives
+    java tools/echo-backend/EchoBackend.java
+    cd gateway
+    .\mvnw.cmd spring-boot:run
+
+- Send `X-API-Key: <key issued by the control plane>`.
+- `401` for a missing, unknown or revoked key. `503` if the key lookup (Redis) is unavailable.
+- Upstreams receive trusted `X-Client-Id` and `X-Client-Plan` headers; `X-API-Key` is stripped.
+- Every response carries `X-Request-Id`.
+- Design notes: `docs/adr/002-gateway-authentication.md`.
+
+## Rate limiting (M3)
+Each client is limited by a token bucket: capacity is the plan burst, refill is requests per minute divided by 60. State lives in Redis and is updated by an atomic Lua script, so it is shared across gateway instances.
+
+- Over the limit: `429` with `Retry-After` (seconds), `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+- Allowed responses also carry `X-RateLimit-Limit` and `X-RateLimit-Remaining`.
+- The limiter fails open: if it errors or exceeds 100 ms, the request is admitted and a warning is logged.
+- Design notes: `docs/adr/003-rate-limiting.md`.
+
+Plans: `free` is 60 requests per minute with burst 20, `pro` is 600 per minute with burst 200.
+
+## Traffic statistics (M4)
+The gateway records per-client traffic in one-minute buckets in Redis: request count, client errors, server errors, rate-limited requests, total latency, and the number of distinct paths. Recording happens after the response and never delays a request; failures are logged and dropped.
+
+- Inspect a client: `GET /admin/clients/{id}/stats?minutes=5` (1 to 60 minutes, oldest first, empty minutes are zeros).
+- Only authenticated requests are recorded.
+- Key layout: `docs/redis-keys.md`. Design notes: `docs/adr/004-traffic-statistics.md`.
+
 ## Observability (M5)
 Both services expose Prometheus metrics at `/actuator/prometheus`. `docker compose up -d` also starts Prometheus (http://localhost:9091) and Grafana (http://localhost:3010, login `admin` / `admin`, local use only) with a provisioned **Gateway overview** dashboard.
 
