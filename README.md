@@ -68,3 +68,13 @@ Logs are one line per request with `request_id`, `method`, `path`, `status`, `cl
     .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=json"
 
 Design notes: `docs/adr/005-observability.md`.
+
+## Anomaly scoring (M6)
+The control plane learns each client's normal behavior and scores how unusual the latest minute is, from 0 (normal) to 1 (very unusual). It is statistical anomaly detection (no LLM): per-client EWMA baselines, z-scores per feature, and a weighted noisy-OR combination.
+
+- Features per minute: request count, client error ratio, rate-limited ratio, distinct paths.
+- Score the last completed minute: `POST /admin/clients/{id}/score` (optional `?minute=<epoch minute>` for a completed past minute). The response explains the score per feature (value, baseline mean, effective deviation, z-score, score).
+- The first 10 observed minutes are warm-up (score 0). While a client is anomalous its baseline is frozen, so attacks are not learned as normal.
+- Scores do not change limits yet; adaptive limits arrive in M7.
+- Tunables are under `scoring:` in the control plane `application.yml`.
+- Design notes: `docs/adr/006-anomaly-scoring.md`.

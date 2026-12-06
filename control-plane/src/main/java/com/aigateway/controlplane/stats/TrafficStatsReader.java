@@ -30,7 +30,7 @@ public class TrafficStatsReader {
         return result;
     }
 
-    private MinuteStats readMinute(UUID clientId, long minute) {
+    public MinuteStats readMinute(UUID clientId, long minute) {
         Map<Object, Object> fields = redis.opsForHash().entries(STATS_PREFIX + clientId + ":" + minute);
         long requests = number(fields, "req");
         long latencyTotal = number(fields, "latency_ms");

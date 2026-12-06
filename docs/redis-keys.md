@@ -8,5 +8,6 @@
 | `gw:stats:{clientId}:{minute}` | hash: req, err4xx, err5xx, limited, latency_ms | gateway (Lua) | control-plane | 1h |
 | `gw:paths:{clientId}:{minute}` | HyperLogLog of distinct request paths | gateway (Lua) | control-plane | 1h |
 | `gw:active` | sorted set: clientId scored by last seen epoch second | gateway (Lua) | scorer | entries older than 1h pruned on write |
+| `gw:baseline:{clientId}` | hash: obs, frozen, last_minute, last_score, and {feature}_mean and {feature}_var per feature | scorer | scorer | 7d, refreshed on write |
 
 `minute` is the Redis server time in seconds divided by 60 (integer division).
