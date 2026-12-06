@@ -78,3 +78,15 @@ The control plane learns each client's normal behavior and scores how unusual th
 - Scores do not change limits yet; adaptive limits arrive in M7.
 - Tunables are under `scoring:` in the control plane `application.yml`.
 - Design notes: `docs/adr/006-anomaly-scoring.md`.
+
+## Adaptive limits (M7)
+A scheduled job in the control plane (second 5 of every minute) scores the last completed minute for every client seen in the last 15 minutes and lowers that client's limit when its score is high. The gateway applies the override inside the token bucket script.
+
+- Score up to 0.2 changes nothing; above that the plan limit (rate and burst) shrinks linearly down to 10% at score 1.0.
+- Tightening is immediate; relaxing is gradual (plus 0.1 of the plan per scored minute, so nine minutes from the floor), which prevents flapping.
+- The override lives at `gw:limit:{clientId}` with a 3 minute expiry. If the control plane stops, limits go back to the plan automatically.
+- Overrides can only lower a limit; the gateway uses the smaller of plan and override. `X-RateLimit-Limit` reports the effective limit.
+- Inspect a client: `GET /admin/clients/{id}/limit`. Score and apply a completed minute: `POST /admin/clients/{id}/limit/refresh?minute=<epoch minute>`.
+- Adjustments are counted in `controlplane_limit_adjustments_total` (label `action`).
+- Tunables are under `limits:` in the control plane `application.yml`; set `scheduler.cron=-` to disable the job.
+- Design notes: `docs/adr/007-adaptive-limits.md`.
