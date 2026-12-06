@@ -27,3 +27,12 @@ management:
   metrics:
     tags:
       application: control-plane
+
+scoring:
+  alpha: 0.1
+  warmup-observations: 10
+  z-low: 2.0
+  z-high: 6.0
+  relative-std-floor: 0.2
+  freeze-threshold: 0.5
+  max-frozen-streak: 30
