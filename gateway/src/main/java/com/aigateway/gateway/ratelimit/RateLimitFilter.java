@@ -58,7 +58,7 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
 
         HttpHeaders headers = exchange.getResponse().getHeaders();
         if (!decision.degraded()) {
-            headers.set(LIMIT_HEADER, String.valueOf(identity.rpm()));
+            headers.set(LIMIT_HEADER, String.valueOf(decision.limit() > 0 ? decision.limit() : identity.rpm()));
             headers.set(REMAINING_HEADER, String.valueOf(decision.remaining()));
         }
         if (decision.allowed()) {

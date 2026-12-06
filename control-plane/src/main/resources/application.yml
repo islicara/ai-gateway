@@ -36,3 +36,10 @@ scoring:
   relative-std-floor: 0.2
   freeze-threshold: 0.5
   max-frozen-streak: 30
+
+limits:
+  activation-threshold: 0.2
+  min-factor: 0.1
+  recovery-per-minute: 0.1
+  ttl-seconds: 180
+  active-window-minutes: 15
