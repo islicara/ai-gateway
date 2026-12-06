@@ -13,6 +13,7 @@ import java.util.List;
 public class RedisTokenBucketLimiter implements ClientRateLimiter {
 
     private static final String BUCKET_PREFIX = "gw:bucket:";
+    private static final String LIMIT_PREFIX = "gw:limit:";
 
     private final ReactiveStringRedisTemplate redis;
     private final RedisScript<String> script;
@@ -27,10 +28,10 @@ public class RedisTokenBucketLimiter implements ClientRateLimiter {
 
     @Override
     public Mono<Decision> tryAcquire(String clientId, int requestsPerMinute, int burst) {
-        double refillPerSecond = requestsPerMinute / 60.0;
-        List<String> args = List.of(String.valueOf(burst), String.valueOf(refillPerSecond), "1");
+        List<String> keys = List.of(BUCKET_PREFIX + clientId, LIMIT_PREFIX + clientId);
+        List<String> args = List.of(String.valueOf(burst), String.valueOf(requestsPerMinute), "1");
 
-        return redis.execute(script, List.of(BUCKET_PREFIX + clientId), args)
+        return redis.execute(script, keys, args)
                 .next()
                 .switchIfEmpty(Mono.error(new IllegalStateException("empty reply from rate limit script")))
                 .map(RedisTokenBucketLimiter::parse);
@@ -38,6 +39,11 @@ public class RedisTokenBucketLimiter implements ClientRateLimiter {
 
     private static Decision parse(String reply) {
         String[] parts = reply.split(",");
-        return new Decision(parts[0].equals("1"), Long.parseLong(parts[1]), Long.parseLong(parts[2]), false);
+        return new Decision(
+                parts[0].equals("1"),
+                Long.parseLong(parts[1]),
+                Long.parseLong(parts[2]),
+                Long.parseLong(parts[3]),
+                false);
     }
 }

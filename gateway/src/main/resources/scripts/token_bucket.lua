@@ -1,6 +1,15 @@
 local capacity = tonumber(ARGV[1])
-local rate = tonumber(ARGV[2])
+local rpm = tonumber(ARGV[2])
 local cost = tonumber(ARGV[3])
+
+local override = redis.call('HMGET', KEYS[2], 'rpm', 'burst')
+local overrideRpm = tonumber(override[1])
+local overrideBurst = tonumber(override[2])
+if overrideRpm ~= nil and overrideBurst ~= nil and overrideRpm > 0 and overrideBurst > 0 then
+  rpm = math.min(rpm, overrideRpm)
+  capacity = math.min(capacity, overrideBurst)
+end
+local rate = rpm / 60
 
 local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
@@ -29,4 +38,4 @@ end
 redis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', now)
 redis.call('PEXPIRE', KEYS[1], math.max(1000, math.ceil(capacity / rate * 1000) * 2))
 
-return string.format('%d,%d,%d', allowed, math.floor(tokens), retry_ms)
+return string.format('%d,%d,%d,%d,%d', allowed, math.floor(tokens), retry_ms, rpm, capacity)
