@@ -94,7 +94,22 @@ A scheduled job in the control plane (second 5 of every minute) scores the last 
 ## Evaluation (M8)
 A simulator replays synthetic, labeled traffic through a static limiter and through the adaptive limiter (the real scorer and limit policy; the token bucket is a Java mirror of the gateway script). It covers nine client profiles: four legitimate (steady, diurnal, growing, bursty) and five attackers (burst, scraper, credential stuffer, slow ramp, abusive from the start).
 
-- Baseline results: `docs/evaluation-baseline.md`.
-- Reproduce and regenerate: `cd control-plane; .\mvnw.cmd test "-Dtest=EvaluationTest" "-Devaluation.output=../docs/evaluation-baseline.md"`.
+- Results of every tuning iteration: `docs/evaluation/` (`1-baseline.md` to `4-sustained-overload.md`).
+- Reproduce and regenerate: `cd control-plane; .\mvnw.cmd test "-Dtest=EvaluationTest" "-Devaluation.output=../docs/evaluation/4-sustained-overload.md"`.
 - The simulator runs in the normal test suite with loose sanity assertions, so CI catches regressions.
 - Methodology and limits: `docs/adr/008-evaluation-methodology.md`.
+
+## Evaluation results (M8b)
+The first evaluation found too many false positives, so the scorer was tuned in three steps and each step was re-measured on two seeds (`docs/evaluation/`, ADR 009). Final results against the static limiter (tuning seed 42 / holdout seed 1001):
+
+| Metric | Static limiter | Adaptive limiter |
+|---|---|---|
+| Attack requests served | 25.3% / 25.4% | 6.2% / 6.3% |
+| Legitimate requests rejected | 0.5% / 0.5% | 1.9% / 2.0% |
+| Legitimate client-minutes restricted by mistake | n/a | 35 of 2975 (1.2%) / 35 of 2975 (1.2%) |
+
+- The rate-limited ratio no longer feeds the score (the limiter's own rejections kept clients restricted).
+- The client error ratio is smoothed for low-volume minutes.
+- A sustained overload rule (demand at least twice the plan for 3 minutes) forces the score to 1. It is based on demand, not on rejections, and it catches clients that are abusive from their first minute.
+- Known limits: a legitimate spike looks like an attack to a per-client baseline, and slow ramps are only caught at twice the plan rate (about 34 minutes).
+- Tunables are under `overload:` and `scoring:` in the control plane `application.yml`.

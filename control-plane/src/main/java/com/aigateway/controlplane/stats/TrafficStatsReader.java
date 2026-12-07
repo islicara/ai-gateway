@@ -46,6 +46,10 @@ public class TrafficStatsReader {
                 distinct == null ? 0 : distinct);
     }
 
+    public long requestCount(UUID clientId, long minute) {
+        Object value = redis.opsForHash().get(STATS_PREFIX + clientId + ":" + minute, "req");
+        return value == null ? 0 : Long.parseLong(value.toString());
+    }
     private static long number(Map<Object, Object> fields, String name) {
         Object value = fields.get(name);
         return value == null ? 0 : Long.parseLong(value.toString());

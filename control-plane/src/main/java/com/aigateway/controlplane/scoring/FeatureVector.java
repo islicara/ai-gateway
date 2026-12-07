@@ -4,9 +4,11 @@ import com.aigateway.controlplane.stats.MinuteStats;
 
 public record FeatureVector(double requests, double clientErrorRatio, double rateLimitedRatio, double distinctPaths) {
 
+    private static final double ERROR_RATIO_PRIOR_REQUESTS = 20.0;
+
     public static FeatureVector from(MinuteStats stats) {
         double requests = stats.requests();
-        double clientErrorRatio = requests == 0 ? 0 : stats.clientErrors() / requests;
+        double clientErrorRatio = stats.clientErrors() / (requests + ERROR_RATIO_PRIOR_REQUESTS);
         double rateLimitedRatio = requests == 0 ? 0 : stats.rateLimited() / requests;
         return new FeatureVector(requests, clientErrorRatio, rateLimitedRatio, stats.distinctPaths());
     }

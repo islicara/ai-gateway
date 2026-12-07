@@ -12,6 +12,10 @@ public class AnomalyScorer {
     }
 
     public ScoringResult score(FeatureVector observation, Baseline baseline) {
+        return score(observation, baseline, false);
+    }
+
+    public ScoringResult score(FeatureVector observation, Baseline baseline, boolean overloaded) {
         Map<Feature, ScoringResult.FeatureScore> details = new EnumMap<>(Feature.class);
         double complement = 1.0;
 
@@ -26,13 +30,14 @@ public class AnomalyScorer {
         }
 
         boolean warmingUp = baseline.observations() < properties.warmupObservations();
-        double score = warmingUp ? 0.0 : 1.0 - complement;
-        boolean frozen = !warmingUp
+        double anomalyScore = warmingUp ? 0.0 : 1.0 - complement;
+        double score = overloaded ? 1.0 : anomalyScore;
+        boolean frozen = (overloaded || !warmingUp)
                 && score >= properties.freezeThreshold()
                 && baseline.frozenStreak() < properties.maxFrozenStreak();
         Baseline next = frozen ? baseline.frozen() : baseline.updatedWith(observation, properties.alpha());
 
-        return new ScoringResult(score, warmingUp, frozen, details, next);
+        return new ScoringResult(score, warmingUp, frozen, overloaded, details, next);
     }
 
     private double effectiveStdDev(Baseline.FeatureStat stat, Feature feature) {

@@ -10,6 +10,7 @@ public record ScoreOutcome(
         double score,
         Boolean warmingUp,
         Boolean baselineFrozen,
+        boolean overloaded,
         long observations,
         Map<String, ScoringResult.FeatureScore> features) {
 }

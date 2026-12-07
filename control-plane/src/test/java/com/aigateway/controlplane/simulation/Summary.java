@@ -1,6 +1,9 @@
 package com.aigateway.controlplane.simulation;
 
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.function.ToLongFunction;
 
 public record Summary(List<ProfileResult> profiles) {
@@ -35,6 +38,22 @@ public record Summary(List<ProfileResult> profiles) {
 
     public long legitMinutes() {
         return profiles.stream().mapToLong(ProfileResult::legitMinutes).sum();
+    }
+
+    public Map<String, Long> mistakeTriggers() {
+        return merge(ProfileResult::mistakeTriggers);
+    }
+
+    public Map<String, Long> recoveryTriggers() {
+        return merge(ProfileResult::recoveryTriggers);
+    }
+
+    private Map<String, Long> merge(Function<ProfileResult, Map<String, Long>> selector) {
+        Map<String, Long> merged = new TreeMap<>();
+        for (ProfileResult profile : profiles) {
+            selector.apply(profile).forEach((key, value) -> merged.merge(key, value, Long::sum));
+        }
+        return merged;
     }
 
     private double ratio(ToLongFunction<ProfileResult> part, ToLongFunction<ProfileResult> total) {

@@ -15,7 +15,7 @@ class FeatureVectorTest {
         FeatureVector vector = FeatureVector.from(stats);
 
         assertThat(vector.requests()).isEqualTo(200.0);
-        assertThat(vector.clientErrorRatio()).isCloseTo(0.1, within(1e-9));
+        assertThat(vector.clientErrorRatio()).isCloseTo(20.0 / 220.0, within(1e-9));
         assertThat(vector.rateLimitedRatio()).isCloseTo(0.2, within(1e-9));
         assertThat(vector.distinctPaths()).isEqualTo(17.0);
     }
