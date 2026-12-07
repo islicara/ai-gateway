@@ -7,12 +7,17 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 @Configuration
-@EnableConfigurationProperties(ScoringProperties.class)
+@EnableConfigurationProperties({ScoringProperties.class, OverloadProperties.class})
 public class ScoringConfiguration {
 
     @Bean
     AnomalyScorer anomalyScorer(ScoringProperties properties) {
         return new AnomalyScorer(properties);
+    }
+
+    @Bean
+    OverloadRule overloadRule(OverloadProperties properties) {
+        return new OverloadRule(properties);
     }
 
     @Bean

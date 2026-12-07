@@ -43,3 +43,7 @@ limits:
   recovery-per-minute: 0.1
   ttl-seconds: 180
   active-window-minutes: 15
+
+overload:
+  multiplier: 2.0
+  minutes: 3

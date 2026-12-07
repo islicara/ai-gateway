@@ -6,6 +6,7 @@ public record ScoringResult(
         double score,
         boolean warmingUp,
         boolean frozen,
+        boolean overloaded,
         Map<Feature, FeatureScore> features,
         Baseline updatedBaseline) {
 
