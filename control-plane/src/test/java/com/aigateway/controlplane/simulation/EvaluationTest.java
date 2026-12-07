@@ -34,16 +34,19 @@ class EvaluationTest {
 
         sections.forEach((title, summary) -> {
             assertThat(summary.adaptiveAttackServedShare()).as(title)
-                    .isLessThan(summary.staticAttackServedShare() * 0.5);
+                    .isLessThan(summary.staticAttackServedShare() * 0.35);
             for (String name : List.of("burst-attacker", "scraper", "credential-stuffer", "abusive-from-start")) {
                 ProfileResult profile = summary.profile(name);
                 assertThat(profile.adaptiveServedShare()).as(title + " " + name)
                         .isLessThan(profile.staticServedShare() * 0.5);
                 assertThat(profile.neverDetected()).as(title + " " + name).isZero();
             }
-            assertThat(summary.adaptiveLegitRejectedShare()).as(title).isLessThan(0.04);
+            ProfileResult slowRamp = summary.profile("slow-ramp");
+            assertThat(slowRamp.neverDetected()).as(title + " slow-ramp").isZero();
+            assertThat(slowRamp.adaptiveServedShare()).as(title + " slow-ramp").isLessThan(slowRamp.staticServedShare() * 0.7);
+            assertThat(summary.adaptiveLegitRejectedShare()).as(title).isLessThan(0.03);
             assertThat(summary.falsePositiveMinutes()).as(title)
-                    .isLessThan((long) (summary.legitMinutes() * 0.03));
+                    .isLessThan((long) (summary.legitMinutes() * 0.02));
         });
     }
 
