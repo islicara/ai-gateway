@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 public final class Evaluation {
 
@@ -25,6 +26,8 @@ public final class Evaluation {
         long legitMinutes;
         long falsePositiveMinutes;
         long recoveryMinutes;
+        final Map<String, Long> mistakeTriggers = new TreeMap<>();
+        final Map<String, Long> recoveryTriggers = new TreeMap<>();
     }
 
     public static Summary summarize(List<ClientDemand> demand, RunResult staticRun, RunResult adaptiveRun) {
@@ -65,10 +68,15 @@ public final class Evaluation {
                     acc.adaptiveLegitRejected += adaptiveMinute.rejected();
                     acc.legitMinutes++;
                     if (adaptiveMinute.restricted()) {
+                        String trigger = minute > 0
+                                ? adaptiveClient.minutes().get(minute - 1).dominantFeature()
+                                : Simulator.NONE;
                         if (client.firstMalicious() >= 0 && minute > client.firstMalicious()) {
                             acc.recoveryMinutes++;
+                            acc.recoveryTriggers.merge(trigger, 1L, Long::sum);
                         } else {
                             acc.falsePositiveMinutes++;
+                            acc.mistakeTriggers.merge(trigger, 1L, Long::sum);
                         }
                     }
                 }
@@ -90,7 +98,8 @@ public final class Evaluation {
                 acc.legitRequests, acc.staticLegitRejected, acc.adaptiveLegitRejected,
                 acc.clientsRestricted, acc.restrictedMinutes,
                 acc.detected, acc.detectionDelaySum,
-                acc.legitMinutes, acc.falsePositiveMinutes, acc.recoveryMinutes)));
+                acc.legitMinutes, acc.falsePositiveMinutes, acc.recoveryMinutes,
+                acc.mistakeTriggers, acc.recoveryTriggers)));
         return new Summary(results);
     }
 }

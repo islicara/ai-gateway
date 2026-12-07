@@ -1,6 +1,8 @@
 package com.aigateway.controlplane.simulation;
 
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeSet;
 
 public final class ReportBuilder {
 
@@ -13,18 +15,25 @@ public final class ReportBuilder {
             - Restricted by mistake: a legitimate minute, before the client's first malicious minute (or for a client that never attacks), in which the client was materially restricted.
             - Recovery: legitimate minutes after a client's attack began in which it was still materially restricted.
             - Detection delay: minutes from the first malicious minute until the first malicious minute in which the client was materially restricted. 1.0 means the second malicious minute, the earliest possible with per-minute scoring.
+            - Dominant feature: the feature with the largest weighted contribution to the score that produced the restriction ("none" means the score was below the activation threshold).
             - Static limiter: plan limits only. Adaptive limiter: the real scorer and limit policy from the control plane; the token bucket is a Java mirror of the gateway script.
             - The traffic is synthetic and demand does not react to limits.
             """;
 
     private ReportBuilder() {}
 
-    public static String build(Summary summary, String scenario) {
+    public static String build(String scenario, Map<String, Summary> sections) {
         StringBuilder out = new StringBuilder();
-        out.append("# Evaluation results\n\n");
-        out.append(scenario).append("\n\n");
+        out.append("# Evaluation results\n\n").append(scenario).append("\n\n");
+        sections.forEach((title, summary) -> section(out, title, summary));
+        out.append(NOTES);
+        return out.toString();
+    }
 
-        out.append("## Headline\n\n");
+    private static void section(StringBuilder out, String title, Summary summary) {
+        out.append("## ").append(title).append("\n\n");
+
+        out.append("### Headline\n\n");
         out.append("| Metric | Static limiter | Adaptive limiter |\n");
         out.append("|---|---|---|\n");
         out.append(row("Attack requests served",
@@ -38,7 +47,7 @@ public final class ReportBuilder {
         out.append(row("Restricted minutes after an attack ended (recovery)", "n/a",
                 String.valueOf(summary.recoveryMinutes())));
 
-        out.append("\n## Attacker profiles\n\n");
+        out.append("\n### Attacker profiles\n\n");
         out.append("| Profile | Attack requests | Served (static) | Served (adaptive) | Mean detection delay "
                 + "| Clients never detected | Restricted before attack | Restricted after attack |\n");
         out.append("|---|---|---|---|---|---|---|---|\n");
@@ -55,7 +64,7 @@ public final class ReportBuilder {
                     profile.falsePositiveMinutes(), profile.recoveryMinutes()));
         }
 
-        out.append("\n## Legitimate profiles\n\n");
+        out.append("\n### Legitimate profiles\n\n");
         out.append("| Profile | Requests | Rejected (static) | Rejected (adaptive) "
                 + "| Clients restricted at least once | Restricted minutes |\n");
         out.append("|---|---|---|---|---|---|\n");
@@ -69,8 +78,18 @@ public final class ReportBuilder {
                     profile.clientsRestricted(), profile.clients(), profile.restrictedMinutes()));
         }
 
-        out.append("\n").append(NOTES);
-        return out.toString();
+        Map<String, Long> mistakes = summary.mistakeTriggers();
+        Map<String, Long> recovery = summary.recoveryTriggers();
+        TreeSet<String> features = new TreeSet<>(mistakes.keySet());
+        features.addAll(recovery.keySet());
+        out.append("\n### What restricted legitimate clients\n\n");
+        out.append("| Dominant feature | Restricted by mistake (minutes) | Recovery (minutes) |\n");
+        out.append("|---|---|---|\n");
+        for (String feature : features) {
+            out.append(String.format(Locale.ROOT, "| %s | %d | %d |%n",
+                    feature, mistakes.getOrDefault(feature, 0L), recovery.getOrDefault(feature, 0L)));
+        }
+        out.append("\n");
     }
 
     private static String row(String metric, String staticValue, String adaptiveValue) {

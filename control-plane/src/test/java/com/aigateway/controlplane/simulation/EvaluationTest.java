@@ -7,13 +7,16 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class EvaluationTest {
 
-    private static final long SEED = 42;
+    private static final long TUNING_SEED = 42;
+    private static final long HOLDOUT_SEED = 1001;
     private static final int MINUTES = 90;
     private static final int CLIENTS_PER_PROFILE = 5;
 
@@ -23,25 +26,33 @@ class EvaluationTest {
 
     @Test
     void adaptiveLimiterBlocksAttacksWithoutPunishingLegitimateTraffic() throws IOException {
-        Summary summary = evaluate(SEED);
-        String report = ReportBuilder.build(summary, scenario(SEED));
-        write(report);
+        Map<String, Summary> sections = sections();
+        write(ReportBuilder.build(scenario(), sections));
 
-        assertThat(summary.adaptiveAttackServedShare()).isLessThan(summary.staticAttackServedShare());
-        for (String name : List.of("burst-attacker", "scraper", "credential-stuffer")) {
-            ProfileResult profile = summary.profile(name);
-            assertThat(profile.adaptiveServedShare()).as(name).isLessThan(profile.staticServedShare() * 0.5);
-            assertThat(profile.neverDetected()).as(name).isZero();
-        }
-        assertThat(summary.adaptiveLegitRejectedShare()).isLessThan(0.10);
+        sections.forEach((title, summary) -> {
+            assertThat(summary.adaptiveAttackServedShare()).as(title)
+                    .isLessThan(summary.staticAttackServedShare());
+            for (String name : List.of("burst-attacker", "scraper", "credential-stuffer")) {
+                ProfileResult profile = summary.profile(name);
+                assertThat(profile.adaptiveServedShare()).as(title + " " + name)
+                        .isLessThan(profile.staticServedShare() * 0.5);
+                assertThat(profile.neverDetected()).as(title + " " + name).isZero();
+            }
+            assertThat(summary.adaptiveLegitRejectedShare()).as(title).isLessThan(0.10);
+        });
     }
 
     @Test
     void evaluationIsDeterministic() {
-        String first = ReportBuilder.build(evaluate(SEED), scenario(SEED));
-        String second = ReportBuilder.build(evaluate(SEED), scenario(SEED));
+        assertThat(ReportBuilder.build(scenario(), sections()))
+                .isEqualTo(ReportBuilder.build(scenario(), sections()));
+    }
 
-        assertThat(first).isEqualTo(second);
+    private static Map<String, Summary> sections() {
+        Map<String, Summary> sections = new LinkedHashMap<>();
+        sections.put("Seed " + TUNING_SEED + " (tuning)", evaluate(TUNING_SEED));
+        sections.put("Seed " + HOLDOUT_SEED + " (holdout)", evaluate(HOLDOUT_SEED));
+        return sections;
     }
 
     private static Summary evaluate(long seed) {
@@ -50,11 +61,12 @@ class EvaluationTest {
         return Evaluation.summarize(demand, simulator.run(Mode.STATIC, demand), simulator.run(Mode.ADAPTIVE, demand));
     }
 
-    private static String scenario(long seed) {
+    private static String scenario() {
         int profiles = Profiles.standard().size();
         return "Simulated " + MINUTES + " minutes of traffic for " + (profiles * CLIENTS_PER_PROFILE)
                 + " clients (" + CLIENTS_PER_PROFILE + " for each of " + profiles + " profiles) on a plan of "
-                + PLAN.requestsPerMinute() + " requests per minute with burst " + PLAN.burst() + ". Seed " + seed + ".\n\n"
+                + PLAN.requestsPerMinute() + " requests per minute with burst " + PLAN.burst()
+                + ". Seeds " + TUNING_SEED + " (used for tuning) and " + HOLDOUT_SEED + " (holdout, never tuned on).\n\n"
                 + "Scorer: alpha " + SCORING.alpha() + ", warm-up " + SCORING.warmupObservations()
                 + " minutes, z ramp " + SCORING.zLow() + " to " + SCORING.zHigh()
                 + ", relative deviation floor " + SCORING.relativeStdFloor()

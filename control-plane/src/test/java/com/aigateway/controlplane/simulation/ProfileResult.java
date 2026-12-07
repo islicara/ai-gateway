@@ -1,5 +1,7 @@
 package com.aigateway.controlplane.simulation;
 
+import java.util.Map;
+
 public record ProfileResult(
         String name,
         boolean attacker,
@@ -16,7 +18,9 @@ public record ProfileResult(
         long detectionDelaySum,
         long legitMinutes,
         long falsePositiveMinutes,
-        long recoveryMinutes) {
+        long recoveryMinutes,
+        Map<String, Long> mistakeTriggers,
+        Map<String, Long> recoveryTriggers) {
 
     public double staticServedShare() {
         return share(staticMaliciousServed, maliciousRequests);
