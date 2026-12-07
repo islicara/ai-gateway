@@ -1,6 +1,8 @@
 package com.aigateway.controlplane.simulation;
 
 import com.aigateway.controlplane.limits.AdaptiveLimitProperties;
+import com.aigateway.controlplane.scoring.OverloadProperties;
+import com.aigateway.controlplane.scoring.OverloadRule;
 import com.aigateway.controlplane.scoring.ScoringProperties;
 import org.junit.jupiter.api.Test;
 
@@ -23,6 +25,7 @@ class EvaluationTest {
     private static final PlanLimits PLAN = new PlanLimits(60, 20);
     private static final ScoringProperties SCORING = new ScoringProperties(0.1, 10, 2.0, 6.0, 0.2, 0.5, 30);
     private static final AdaptiveLimitProperties LIMITS = new AdaptiveLimitProperties(0.2, 0.1, 0.1, 180, 15);
+    private static final OverloadProperties OVERLOAD_PROPERTIES = new OverloadProperties(2.0, 3);
 
     @Test
     void adaptiveLimiterBlocksAttacksWithoutPunishingLegitimateTraffic() throws IOException {
@@ -31,14 +34,16 @@ class EvaluationTest {
 
         sections.forEach((title, summary) -> {
             assertThat(summary.adaptiveAttackServedShare()).as(title)
-                    .isLessThan(summary.staticAttackServedShare());
-            for (String name : List.of("burst-attacker", "scraper", "credential-stuffer")) {
+                    .isLessThan(summary.staticAttackServedShare() * 0.5);
+            for (String name : List.of("burst-attacker", "scraper", "credential-stuffer", "abusive-from-start")) {
                 ProfileResult profile = summary.profile(name);
                 assertThat(profile.adaptiveServedShare()).as(title + " " + name)
                         .isLessThan(profile.staticServedShare() * 0.5);
                 assertThat(profile.neverDetected()).as(title + " " + name).isZero();
             }
-            assertThat(summary.adaptiveLegitRejectedShare()).as(title).isLessThan(0.10);
+            assertThat(summary.adaptiveLegitRejectedShare()).as(title).isLessThan(0.04);
+            assertThat(summary.falsePositiveMinutes()).as(title)
+                    .isLessThan((long) (summary.legitMinutes() * 0.03));
         });
     }
 
@@ -57,7 +62,7 @@ class EvaluationTest {
 
     private static Summary evaluate(long seed) {
         List<ClientDemand> demand = DemandGenerator.plan(Profiles.standard(), CLIENTS_PER_PROFILE, MINUTES, seed);
-        Simulator simulator = new Simulator(PLAN, SCORING, LIMITS);
+        Simulator simulator = new Simulator(PLAN, SCORING, LIMITS, new OverloadRule(OVERLOAD_PROPERTIES));
         return Evaluation.summarize(demand, simulator.run(Mode.STATIC, demand), simulator.run(Mode.ADAPTIVE, demand));
     }
 
@@ -72,7 +77,9 @@ class EvaluationTest {
                 + ", relative deviation floor " + SCORING.relativeStdFloor()
                 + ", freeze at score " + SCORING.freezeThreshold() + " for at most " + SCORING.maxFrozenStreak()
                 + " minutes. Limits: activation " + LIMITS.activationThreshold() + ", minimum factor "
-                + LIMITS.minFactor() + ", recovery " + LIMITS.recoveryPerMinute() + " per minute.";
+                + LIMITS.minFactor() + ", recovery " + LIMITS.recoveryPerMinute() + " per minute. "
+                + "Sustained overload: demand of at least " + OVERLOAD_PROPERTIES.multiplier()
+                + " times the plan for " + OVERLOAD_PROPERTIES.minutes() + " consecutive minutes forces the score to 1.";
     }
 
     private static void write(String report) throws IOException {

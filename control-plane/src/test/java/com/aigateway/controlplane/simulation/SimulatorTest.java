@@ -1,6 +1,8 @@
 package com.aigateway.controlplane.simulation;
 
 import com.aigateway.controlplane.limits.AdaptiveLimitProperties;
+import com.aigateway.controlplane.scoring.OverloadProperties;
+import com.aigateway.controlplane.scoring.OverloadRule;
 import com.aigateway.controlplane.scoring.ScoringProperties;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +16,9 @@ class SimulatorTest {
     private static final ScoringProperties SCORING = new ScoringProperties(0.1, 10, 2.0, 6.0, 0.2, 0.5, 30);
     private static final AdaptiveLimitProperties LIMITS = new AdaptiveLimitProperties(0.2, 0.1, 0.1, 180, 15);
 
-    private final Simulator simulator = new Simulator(PLAN, SCORING, LIMITS);
+    private static final OverloadRule OVERLOAD = new OverloadRule(new OverloadProperties(2.0, 3));
+
+    private final Simulator simulator = new Simulator(PLAN, SCORING, LIMITS, OVERLOAD);
 
     private static List<ClientDemand> burstAttacker() {
         List<ClientProfile> profiles = Profiles.standard().stream()
