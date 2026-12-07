@@ -90,3 +90,11 @@ A scheduled job in the control plane (second 5 of every minute) scores the last 
 - Adjustments are counted in `controlplane_limit_adjustments_total` (label `action`).
 - Tunables are under `limits:` in the control plane `application.yml`; set `scheduler.cron=-` to disable the job.
 - Design notes: `docs/adr/007-adaptive-limits.md`.
+
+## Evaluation (M8)
+A simulator replays synthetic, labeled traffic through a static limiter and through the adaptive limiter (the real scorer and limit policy; the token bucket is a Java mirror of the gateway script). It covers nine client profiles: four legitimate (steady, diurnal, growing, bursty) and five attackers (burst, scraper, credential stuffer, slow ramp, abusive from the start).
+
+- Baseline results: `docs/evaluation-baseline.md`.
+- Reproduce and regenerate: `cd control-plane; .\mvnw.cmd test "-Dtest=EvaluationTest" "-Devaluation.output=../docs/evaluation-baseline.md"`.
+- The simulator runs in the normal test suite with loose sanity assertions, so CI catches regressions.
+- Methodology and limits: `docs/adr/008-evaluation-methodology.md`.
