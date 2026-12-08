@@ -39,6 +39,14 @@ public class GatewayMetrics {
         registry.counter("gateway.stats.dropped").increment();
     }
 
+    public void upstreamFailed() {
+        registry.counter("gateway.upstream.failures").increment();
+    }
+
+    public void circuitRejected() {
+        registry.counter("gateway.upstream.circuit.rejections").increment();
+    }
+
     static String statusClass(int status) {
         return status >= 100 && status < 600 ? (status / 100) + "xx" : "unknown";
     }
