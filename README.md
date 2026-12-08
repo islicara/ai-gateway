@@ -113,3 +113,15 @@ The first evaluation found too many false positives, so the scorer was tuned in 
 - A sustained overload rule (demand at least twice the plan for 3 minutes) forces the score to 1. It is based on demand, not on rejections, and it catches clients that are abusive from their first minute.
 - Known limits: a legitimate spike looks like an attack to a per-client baseline, and slow ramps are only caught at twice the plan rate (about 34 minutes).
 - Tunables are under `overload:` and `scoring:` in the control plane `application.yml`.
+
+## Resilience (M9)
+The gateway protects itself and its upstream:
+
+- Timeouts per route: connect 1 s, response 5 s (`504` on timeout).
+- Retries: only `GET`, at most 2 retries, on 5xx responses and I/O errors. Writes are never repeated automatically.
+- Circuit breaker: after at least 10 recent calls with at least 50% failures (5xx or errors) the circuit opens and requests get an immediate `503` with `Retry-After` and error `upstream_unavailable`. After 10 s it lets 3 trial calls through and closes once they succeed. Invalid-key floods and rate-limited requests never reach the breaker.
+- Metrics: `gateway_upstream_circuit_state` (0 closed, 1 half-open, 2 open), `gateway_upstream_circuit_rejections_total`, `gateway_upstream_failures_total`; see the **Gateway resilience** dashboard.
+- Graceful shutdown on both services. The gateway has `/actuator/health/liveness` and `/actuator/health/readiness` (readiness includes Redis).
+- Tunables are under `resilience:` in the gateway `application.yml`.
+- A parity test runs the real token bucket script and the simulator's Java bucket on identical randomized traffic.
+- Design notes: `docs/adr/010-upstream-resilience.md`.
