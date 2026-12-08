@@ -1,9 +1,12 @@
 server:
   port: 8090
+  shutdown: graceful
 
 spring:
   application:
     name: gateway
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   data:
     redis:
       host: localhost
@@ -13,11 +16,28 @@ gateway:
   upstream:
     uri: http://localhost:9000
 
+resilience:
+  connect-timeout: 1s
+  response-timeout: 5s
+  retries: 2
+  failure-rate-threshold: 0.5
+  window-size: 20
+  minimum-calls: 10
+  open-duration: 10s
+  half-open-calls: 3
+
 management:
   endpoints:
     web:
       exposure:
         include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,redis
   metrics:
     tags:
       application: gateway
