@@ -17,9 +17,9 @@ public class RouteConfig {
         return builder.routes()
                 .route("upstream", r -> r.path("/api/**")
                         .filters(f -> resilience.retries() > 0 ? f.retry(resilience.retries()) : f)
-                        .uri(upstreamUri)
                         .metadata(RouteMetadataUtils.CONNECT_TIMEOUT_ATTR, (int) resilience.connectTimeout().toMillis())
-                        .metadata(RouteMetadataUtils.RESPONSE_TIMEOUT_ATTR, resilience.responseTimeout().toMillis()))
+                        .metadata(RouteMetadataUtils.RESPONSE_TIMEOUT_ATTR, resilience.responseTimeout().toMillis())
+                        .uri(upstreamUri))
                 .build();
     }
 }
