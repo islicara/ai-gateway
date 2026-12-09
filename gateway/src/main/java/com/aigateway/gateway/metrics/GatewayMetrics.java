@@ -47,6 +47,10 @@ public class GatewayMetrics {
         registry.counter("gateway.upstream.circuit.rejections").increment();
     }
 
+    public void redisFallback(String component) {
+        registry.counter("gateway.redis.fallbacks", "component", component).increment();
+    }
+
     static String statusClass(int status) {
         return status >= 100 && status < 600 ? (status / 100) + "xx" : "unknown";
     }
