@@ -2,6 +2,10 @@ package com.aigateway.gateway.auth;
 
 import com.aigateway.gateway.http.RequestIds;
 import com.aigateway.gateway.metrics.GatewayMetrics;
+import com.aigateway.gateway.resilience.LogThrottle;
+import com.aigateway.gateway.resilience.RedisGuard;
+import com.aigateway.gateway.resilience.RedisResilienceProperties;
+import com.aigateway.gateway.resilience.RedisUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -16,7 +20,8 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
+import java.time.Clock;
+import java.util.Optional;
 
 @Component
 public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
@@ -27,14 +32,21 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
 
     private static final Logger log = LoggerFactory.getLogger(ApiKeyAuthFilter.class);
     private static final String KEY_PREFIX = "gw:key:";
-    private static final Duration LOOKUP_TIMEOUT = Duration.ofMillis(250);
 
     private final GatewayMetrics metrics;
     private final ReactiveStringRedisTemplate redis;
+    private final RedisGuard guard;
+    private final StaleKeyCache cache;
+    private final RedisResilienceProperties properties;
+    private final LogThrottle throttle = new LogThrottle(10_000, Clock.systemUTC());
 
-    public ApiKeyAuthFilter(GatewayMetrics metrics, ReactiveStringRedisTemplate redis) {
+    public ApiKeyAuthFilter(GatewayMetrics metrics, ReactiveStringRedisTemplate redis, RedisGuard guard,
+                            StaleKeyCache cache, RedisResilienceProperties properties) {
         this.metrics = metrics;
         this.redis = redis;
+        this.guard = guard;
+        this.cache = cache;
+        this.properties = properties;
     }
 
     private record Lookup(ClientIdentity identity, boolean unavailable) {}
@@ -47,18 +59,19 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
                     "Send your API key in the X-API-Key header");
         }
 
-        String redisKey = KEY_PREFIX + ApiKeyHasher.sha256Hex(apiKey.trim());
+        String keyHash = ApiKeyHasher.sha256Hex(apiKey.trim());
 
-        return redis.opsForHash().entries(redisKey)
-                .collectMap(e -> String.valueOf(e.getKey()), e -> String.valueOf(e.getValue()))
-                .timeout(LOOKUP_TIMEOUT)
+        Mono<Lookup> verified = guard.protect(
+                        redis.opsForHash().entries(KEY_PREFIX + keyHash)
+                                .collectMap(e -> String.valueOf(e.getKey()), e -> String.valueOf(e.getValue())),
+                        properties.lookupTimeout())
                 .map(entry -> entry.isEmpty()
                         ? new Lookup(null, false)
                         : new Lookup(ClientIdentity.fromRedis(entry), false))
-                .onErrorResume(ex -> {
-                    log.error("api key lookup failed request_id={} cause={}", RequestIds.of(exchange), ex.toString());
-                    return Mono.just(new Lookup(null, true));
-                })
+                .doOnNext(lookup -> remember(keyHash, lookup));
+
+        return verified
+                .onErrorResume(error -> fromCache(exchange, keyHash, error))
                 .flatMap(lookup -> {
                     if (lookup.unavailable()) {
                         return reject(exchange, HttpStatus.SERVICE_UNAVAILABLE, "auth_unavailable",
@@ -70,6 +83,27 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
                     }
                     return chain.filter(authenticated(exchange, lookup.identity()));
                 });
+    }
+
+    private void remember(String keyHash, Lookup lookup) {
+        if (lookup.identity() != null) {
+            cache.put(keyHash, lookup.identity());
+        } else {
+            cache.invalidate(keyHash);
+        }
+    }
+
+    private Mono<Lookup> fromCache(ServerWebExchange exchange, String keyHash, Throwable error) {
+        if (!(error instanceof RedisUnavailableException) && throttle.tryAcquire()) {
+            log.warn("api key lookup failed, using the cache when possible request_id={} cause={}",
+                    RequestIds.of(exchange), error.toString());
+        }
+        Optional<ClientIdentity> cached = cache.get(keyHash);
+        if (cached.isPresent()) {
+            metrics.redisFallback("auth_cache");
+            return Mono.just(new Lookup(cached.get(), false));
+        }
+        return Mono.just(new Lookup(null, true));
     }
 
     private ServerWebExchange authenticated(ServerWebExchange exchange, ClientIdentity identity) {

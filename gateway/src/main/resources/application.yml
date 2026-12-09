@@ -37,7 +37,7 @@ management:
         enabled: true
       group:
         readiness:
-          include: readinessState,redis
+          include: readinessState
   metrics:
     tags:
       application: gateway

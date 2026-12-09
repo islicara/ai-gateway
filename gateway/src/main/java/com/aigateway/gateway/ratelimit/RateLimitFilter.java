@@ -25,7 +25,7 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
     public static final String REMAINING_HEADER = "X-RateLimit-Remaining";
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
-    private static final Duration LIMITER_TIMEOUT = Duration.ofMillis(100);
+    private static final Duration LIMITER_TIMEOUT = Duration.ofMillis(500);
 
     private final GatewayMetrics metrics;
     private final ClientRateLimiter limiter;
@@ -71,7 +71,10 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
 
     private static String outcome(ClientRateLimiter.Decision decision) {
         if (decision.degraded()) {
-            return "fail_open";
+            if (decision.limit() < 0) {
+                return "fail_open";
+            }
+            return decision.allowed() ? "fallback_allowed" : "fallback_rejected";
         }
         return decision.allowed() ? "allowed" : "rejected";
     }
