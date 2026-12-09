@@ -121,7 +121,19 @@ The gateway protects itself and its upstream:
 - Retries: only `GET`, at most 2 retries, on 5xx responses and I/O errors. Writes are never repeated automatically.
 - Circuit breaker: after at least 10 recent calls with at least 50% failures (5xx or errors) the circuit opens and requests get an immediate `503` with `Retry-After` and error `upstream_unavailable`. After 10 s it lets 3 trial calls through and closes once they succeed. Invalid-key floods and rate-limited requests never reach the breaker.
 - Metrics: `gateway_upstream_circuit_state` (0 closed, 1 half-open, 2 open), `gateway_upstream_circuit_rejections_total`, `gateway_upstream_failures_total`; see the **Gateway resilience** dashboard.
-- Graceful shutdown on both services. The gateway has `/actuator/health/liveness` and `/actuator/health/readiness` (readiness includes Redis).
+- Graceful shutdown on both services. The gateway has `/actuator/health/liveness` and `/actuator/health/readiness` (readiness does not depend on Redis, see M9b).
 - Tunables are under `resilience:` in the gateway `application.yml`.
 - A parity test runs the real token bucket script and the simulator's Java bucket on identical randomized traffic.
 - Design notes: `docs/adr/010-upstream-resilience.md`.
+
+## Redis degradation (M9b)
+Every gateway Redis call (key lookup, rate limit script, statistics) goes through one guard: a timeout plus a circuit breaker. While Redis is slow or down:
+
+- Authentication keeps working for clients whose key was verified in the last 5 minutes, from an in-memory cache. Unknown keys get `503` with `auth_unavailable`. Redis is always asked first, and a "key does not exist" answer removes the cache entry, so revocation is immediate while Redis is reachable.
+- Rate limiting falls back to a per-instance token bucket with the client's plan limits (`429` with `Retry-After` still works, `X-RateLimit-*` headers are omitted). Adaptive restrictions are not applied until Redis returns.
+- Traffic statistics are skipped and counted in `gateway_stats_dropped_total`.
+- Readiness no longer depends on Redis, so instances stay in rotation in degraded mode. Redis health is still part of `/actuator/health`.
+- Metrics: `gateway_redis_circuit_state`, `gateway_redis_fallbacks_total` (label `component`), and the rate limit decision results `fallback_allowed` and `fallback_rejected`. See the **Gateway resilience** dashboard.
+- Tunables are under `resilience.redis` in the gateway configuration (timeouts, guard thresholds, cache size and staleness).
+- A chaos test pauses the real Redis container and checks degradation and recovery.
+- Trade-offs and limits: `docs/adr/011-redis-degradation.md`.
