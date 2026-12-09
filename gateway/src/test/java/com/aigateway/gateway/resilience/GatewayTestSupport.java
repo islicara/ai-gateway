@@ -17,10 +17,14 @@ final class GatewayTestSupport {
     private GatewayTestSupport() {}
 
     static String seedKey(ReactiveStringRedisTemplate redis) {
+        return seedKey(redis, 6000, 1000);
+    }
+
+    static String seedKey(ReactiveStringRedisTemplate redis, int rpm, int burst) {
         String apiKey = "gw_resilience_" + UUID.randomUUID();
         redis.opsForHash().putAll("gw:key:" + ApiKeyHasher.sha256Hex(apiKey),
                 Map.of("clientId", "client-" + UUID.randomUUID(), "plan", "pro",
-                        "rpm", "6000", "burst", "1000")).block();
+                        "rpm", String.valueOf(rpm), "burst", String.valueOf(burst))).block();
         return apiKey;
     }
 
