@@ -17,7 +17,7 @@ Host ports: Postgres 5433, Redis 6380 (chosen to avoid clashes with other local 
 - `POST   /admin/clients/{id}/keys`        issue an API key (raw key shown once)
 - `DELETE /admin/clients/{id}/keys/{kid}`  revoke a key
 
-> Admin endpoints are unauthenticated until M10. Do not expose them.
+> Admin endpoints require a bearer token, see Security below.
 
 ## Known limitations
 - If Redis is unavailable right after a database commit, Redis and Postgres can diverge until a reconciliation job exists.
@@ -137,3 +137,16 @@ Every gateway Redis call (key lookup, rate limit script, statistics) goes throug
 - Tunables are under `resilience.redis` in the gateway configuration (timeouts, guard thresholds, cache size and staleness).
 - A chaos test pauses the real Redis container and checks degradation and recovery.
 - Trade-offs and limits: `docs/adr/011-redis-degradation.md`.
+
+## Security (M10)
+- **Admin API:** every request under `/admin` needs `Authorization: Bearer <token>`. The control plane is configured with SHA-256 hashes of accepted tokens only (`admin.auth.hashes`, comma separated; from the environment: `ADMIN_AUTH_HASHES`). Several hashes can be active at once, so tokens can be rotated without downtime. The service refuses to start with authentication enabled and no hash. Generate a token and its hash:
+
+        $bytes = New-Object byte[] 32
+        [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $adminToken = "adm_" + [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+        $adminHash = ([System.Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($adminToken)) | ForEach-Object { $_.ToString("x2") }) -join ""
+
+- **Management endpoints** (health, probes, Prometheus) are served on separate ports: gateway 8091, control plane 8082. They are not available on the public ports.
+- **Lockout:** an address with 20 failed authentications (missing or unknown key) in a minute is locked for 5 minutes; failing requests from it get `429` with `Retry-After`. Valid keys are never affected. Tunables are under `gateway.security` (`failure-limit`, `failure-window`, `lock-duration`, `max-tracked-addresses`).
+- **Behind a load balancer**, configure `gateway.security.trusted-proxies` with the proxy ranges (CIDR, comma separated). `X-Forwarded-For` is then read from the right and the first untrusted entry is the client. Without it, the socket address is used and the header is ignored.
+- Limits: one shared admin token (no per-user identity), no TLS in these services (terminate it in front), per-instance lockout state. Details: `docs/adr/012-security-hardening.md`.

@@ -6,6 +6,8 @@ import com.aigateway.gateway.resilience.LogThrottle;
 import com.aigateway.gateway.resilience.RedisGuard;
 import com.aigateway.gateway.resilience.RedisResilienceProperties;
 import com.aigateway.gateway.resilience.RedisUnavailableException;
+import com.aigateway.gateway.security.ClientAddressResolver;
+import com.aigateway.gateway.security.FailedAuthTracker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -38,15 +40,20 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
     private final RedisGuard guard;
     private final StaleKeyCache cache;
     private final RedisResilienceProperties properties;
+    private final ClientAddressResolver addressResolver;
+    private final FailedAuthTracker failedAuthTracker;
     private final LogThrottle throttle = new LogThrottle(10_000, Clock.systemUTC());
 
     public ApiKeyAuthFilter(GatewayMetrics metrics, ReactiveStringRedisTemplate redis, RedisGuard guard,
-                            StaleKeyCache cache, RedisResilienceProperties properties) {
+                            StaleKeyCache cache, RedisResilienceProperties properties,
+                            ClientAddressResolver addressResolver, FailedAuthTracker failedAuthTracker) {
         this.metrics = metrics;
         this.redis = redis;
         this.guard = guard;
         this.cache = cache;
         this.properties = properties;
+        this.addressResolver = addressResolver;
+        this.failedAuthTracker = failedAuthTracker;
     }
 
     private record Lookup(ClientIdentity identity, boolean unavailable) {}
@@ -55,8 +62,7 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String apiKey = exchange.getRequest().getHeaders().getFirst(API_KEY_HEADER);
         if (apiKey == null || apiKey.isBlank()) {
-            return reject(exchange, HttpStatus.UNAUTHORIZED, "missing_api_key",
-                    "Send your API key in the X-API-Key header");
+            return unauthorized(exchange, "missing_api_key", "Send your API key in the X-API-Key header");
         }
 
         String keyHash = ApiKeyHasher.sha256Hex(apiKey.trim());
@@ -78,11 +84,26 @@ public class ApiKeyAuthFilter implements GlobalFilter, Ordered {
                                 "Authentication is temporarily unavailable");
                     }
                     if (lookup.identity() == null) {
-                        return reject(exchange, HttpStatus.UNAUTHORIZED, "invalid_api_key",
-                                "The API key is not valid");
+                        return unauthorized(exchange, "invalid_api_key", "The API key is not valid");
                     }
                     return chain.filter(authenticated(exchange, lookup.identity()));
                 });
+    }
+
+    private Mono<Void> unauthorized(ServerWebExchange exchange, String code, String message) {
+        String address = addressResolver.resolve(exchange);
+        FailedAuthTracker.Outcome outcome = failedAuthTracker.recordFailure(address);
+        if (outcome.newlyLocked()) {
+            log.warn("address locked out after repeated failed authentication address={} request_id={}",
+                    address, RequestIds.of(exchange));
+        }
+        if (outcome.locked()) {
+            long retryAfterSeconds = Math.max(1, (outcome.retryAfter().toMillis() + 999) / 1000);
+            exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds));
+            return reject(exchange, HttpStatus.TOO_MANY_REQUESTS, "too_many_failed_attempts",
+                    "Too many failed authentication attempts");
+        }
+        return reject(exchange, HttpStatus.UNAUTHORIZED, code, message);
     }
 
     private void remember(String keyHash, Lookup lookup) {

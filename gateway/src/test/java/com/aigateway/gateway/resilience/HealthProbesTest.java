@@ -32,14 +32,17 @@ class HealthProbesTest {
     @Value("${local.server.port}")
     int port;
 
-    private HttpResponse<String> get(String path) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build();
+    @Value("${local.management.port}")
+    int managementPort;
+
+    private HttpResponse<String> get(int targetPort, String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + targetPort + path)).GET().build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     @Test
     void livenessIsUp() throws Exception {
-        HttpResponse<String> response = get("/actuator/health/liveness");
+        HttpResponse<String> response = get(managementPort, "/actuator/health/liveness");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("UP");
@@ -47,9 +50,15 @@ class HealthProbesTest {
 
     @Test
     void readinessIsUpWhenRedisIsReachable() throws Exception {
-        HttpResponse<String> response = get("/actuator/health/readiness");
+        HttpResponse<String> response = get(managementPort, "/actuator/health/readiness");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("UP");
+    }
+
+    @Test
+    void actuatorIsNotServedOnTheGatewayPort() throws Exception {
+        assertThat(get(port, "/actuator/health").statusCode()).isEqualTo(404);
+        assertThat(get(port, "/actuator/prometheus").statusCode()).isEqualTo(404);
     }
 }
