@@ -150,3 +150,9 @@ Every gateway Redis call (key lookup, rate limit script, statistics) goes throug
 - **Lockout:** an address with 20 failed authentications (missing or unknown key) in a minute is locked for 5 minutes; failing requests from it get `429` with `Retry-After`. Valid keys are never affected. Tunables are under `gateway.security` (`failure-limit`, `failure-window`, `lock-duration`, `max-tracked-addresses`).
 - **Behind a load balancer**, configure `gateway.security.trusted-proxies` with the proxy ranges (CIDR, comma separated). `X-Forwarded-For` is then read from the right and the first untrusted entry is the client. Without it, the socket address is used and the header is ignored.
 - Limits: one shared admin token (no per-user identity), no TLS in these services (terminate it in front), per-instance lockout state. Details: `docs/adr/012-security-hardening.md`.
+
+## Key reconciliation (M10b)
+Redis holds a derived copy of the API keys in Postgres. A job (at startup and every 5 minutes, `reconciliation.cron`) compares them and repairs differences: it republishes missing or different keys and removes entries that do not belong to an active key (revoked keys, suspended clients, entries without a database row). `POST /admin/reconcile` runs it on demand and returns a report. At most 1,000 removals per run. Metrics: `controlplane_reconciliation_repairs_total` (label `action`) and `controlplane_reconciliation_runs_total` (label `outcome`); repairs above zero mean a divergence happened. Details and limits: `docs/adr/013-key-reconciliation.md`.
+
+## Load test (M10b)
+`loadtest/gateway.js` is a k6 script (steady traffic across 49 clients plus one hot client that should be rate limited). How to run it and how to read the results: `docs/load-testing.md`.
