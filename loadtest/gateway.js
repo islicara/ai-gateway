@@ -50,6 +50,8 @@ export const options = {
     'http_req_failed{scenario:steady}': ['rate<0.001'],
     'http_req_failed{scenario:hot}': ['rate<0.001'],
     'checks{scenario:steady}': ['rate>0.999'],
+    'http_reqs{scenario:steady}': ['count>10000'],
+    'dropped_iterations': ['count<500'],
     'rate_limited_responses{scenario:steady}': ['count>=0'],
     'rate_limited_responses{scenario:hot}': ['count>=0'],
   },
