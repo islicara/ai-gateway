@@ -51,6 +51,46 @@ services:
     depends_on:
       - prometheus
 
+  echo:
+    profiles: ["apps"]
+    build:
+      context: ../tools/echo-backend
+
+  control-plane:
+    profiles: ["apps"]
+    build:
+      context: ../control-plane
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/gateway
+      SPRING_DATASOURCE_USERNAME: gateway
+      SPRING_DATASOURCE_PASSWORD: gateway
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      ADMIN_AUTH_HASHES: ${ADMIN_AUTH_HASHES:-}
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  gateway:
+    profiles: ["apps"]
+    build:
+      context: ../gateway
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      GATEWAY_UPSTREAM_URI: http://echo:9000
+    ports:
+      - "8090:8090"
+    depends_on:
+      redis:
+        condition: service_healthy
+      echo:
+        condition: service_started
+
 volumes:
   pgdata:
   grafanadata:
