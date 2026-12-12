@@ -3,7 +3,7 @@ WORKDIR /workspace
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:24-jre
 LABEL org.opencontainers.image.licenses="Apache-2.0"
 RUN useradd --system --create-home --uid 10001 app
 WORKDIR /app
