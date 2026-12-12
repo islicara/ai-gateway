@@ -1,9 +1,61 @@
 # AI Gateway
 
-API gateway with adaptive, AI-based rate limiting.
+[![CI](https://github.com/islicara/ai-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/islicara/ai-gateway/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-Status: work in progress.
+An API gateway that learns how each client normally behaves and tightens the limits of clients that suddenly stop behaving that way. It combines Spring Cloud Gateway, Redis and Postgres with per-client statistics, anomaly-based adaptive rate limiting, resilience patterns, observability, and a simulator that measures whether the adaptive limiter really beats a static one.
 
+## Highlights
+
+- **Adaptive rate limiting:** a token bucket per client in an atomic Redis script. Every minute, a per-client baseline and z-scores turn unusual behavior into a score, and the score lowers the client's limit immediately and relaxes it gradually.
+- **Measured, not assumed:** on simulated, labeled traffic the adaptive limiter served 6.2% of attack requests against 25.3% for static limits, and rejected 1.9% of legitimate requests against 0.5% (tuning seed; the holdout seed agrees). Every tuning step is documented in `docs/evaluation`, including what got worse along the way.
+- **Resilient:** timeouts, retries for GET only, an upstream circuit breaker, and graceful degradation when Redis is slow or down (known clients keep working from a cache with local limits).
+- **Secure by default:** bearer token on the admin API, management endpoints on separate ports, lockout for repeated failed authentication, trusted-proxy aware client addresses.
+- **Observable:** Prometheus metrics, Grafana dashboards, structured logs with request ids.
+- **Self-healing:** API keys in Redis are reconciled with Postgres every 5 minutes.
+
+## Quick start
+
+You need Docker. Everything runs in containers.
+
+PowerShell:
+
+    git clone https://github.com/islicara/ai-gateway.git
+    cd ai-gateway
+    $adminToken = .\scripts\init-env.ps1
+    docker compose -f deploy/docker-compose.yml --profile apps up --build -d
+
+Bash:
+
+    git clone https://github.com/islicara/ai-gateway.git
+    cd ai-gateway
+    export ADMIN_TOKEN="$(bash scripts/init-env.sh)"
+    docker compose -f deploy/docker-compose.yml --profile apps up --build -d
+    bash scripts/smoke-test.sh
+
+Then create a client, issue a key and call the gateway (PowerShell):
+
+    $h = @{ Authorization = "Bearer $adminToken" }
+    $client = Invoke-RestMethod -Method Post -Uri http://localhost:8081/admin/clients -Headers $h -ContentType "application/json" -Body '{"name":"demo","plan":"pro"}'
+    $key = Invoke-RestMethod -Method Post -Uri "http://localhost:8081/admin/clients/$($client.id)/keys" -Headers $h
+    curl.exe -i http://localhost:8090/api/hello -H "X-API-Key: $($key.apiKey)"
+
+Grafana runs at http://localhost:3010 (login `admin` / `admin`, local use only) and Prometheus at http://localhost:9091.
+
+## Documentation
+
+- [Architecture](docs/architecture.md) and the decision records in [docs/adr](docs/adr)
+- [Evaluation reports](docs/evaluation) and [load testing](docs/load-testing.md)
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
+- Releases: see the GitHub Releases page
+
+## Status
+
+Pre-1.0. The design is documented and tested, but the evaluation uses synthetic traffic and the admin API has one shared token. See the limits listed in the decision records.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).
 ## Running locally
     docker compose -f deploy/docker-compose.yml up -d
     cd control-plane
