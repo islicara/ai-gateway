@@ -1,4 +1,12 @@
-param([string]$Target = "deploy/.env")
+param(
+    [string]$Target = "deploy/.env",
+    [switch]$Force
+)
+
+if ((Test-Path $Target) -and -not $Force) {
+    Write-Error "$Target already exists. Running this again creates a new token and invalidates the old one. Use -Force to replace it, then recreate the services: docker compose -f deploy/docker-compose.yml --profile apps up -d --force-recreate control-plane"
+    exit 1
+}
 
 $bytes = New-Object byte[] 32
 [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
