@@ -8,6 +8,9 @@ import com.aigateway.controlplane.repository.ApiKeyRepository;
 import com.aigateway.controlplane.repository.ClientRepository;
 import com.aigateway.controlplane.repository.PlanRepository;
 import com.aigateway.controlplane.security.ApiKeyGenerator;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +19,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -51,6 +55,24 @@ public class ClientService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Client not found"));
     }
 
+    @Transactional(readOnly = true)
+    public Page<Client> listClients(String query, int page, int size) {
+        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        String term = query == null ? "" : query.trim();
+        return term.isEmpty() ? clients.findAll(pageable) : clients.findByNameContainingIgnoreCase(term, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApiKey> listKeys(UUID clientId) {
+        getClient(clientId);
+        return apiKeys.findByClientIdOrderByCreatedAtDesc(clientId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Plan> listPlans() {
+        return plans.findAll(Sort.by("requestsPerMinute"));
+    }
+
     @Transactional
     public IssuedKey issueKey(UUID clientId) {
         Client client = getClient(clientId);
@@ -80,7 +102,29 @@ public class ClientService {
         }
     }
 
-    /** Only touch Redis if the database transaction actually committed. */
+    @Transactional
+    public Client suspend(UUID clientId) {
+        Client client = getClient(clientId);
+        client.suspend();
+        for (ApiKey key : apiKeys.findByClientIdAndRevokedAtIsNull(clientId)) {
+            String hash = key.getKeyHash();
+            afterCommit(() -> publisher.revoke(hash));
+        }
+        return client;
+    }
+
+    @Transactional
+    public Client activate(UUID clientId) {
+        Client client = getClient(clientId);
+        client.activate();
+        Plan plan = client.getPlan();
+        for (ApiKey key : apiKeys.findByClientIdAndRevokedAtIsNull(clientId)) {
+            String hash = key.getKeyHash();
+            afterCommit(() -> publisher.publish(hash, client.getId(), plan));
+        }
+        return client;
+    }
+
     private void afterCommit(Runnable action) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override

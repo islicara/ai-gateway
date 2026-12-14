@@ -40,4 +40,7 @@ public class Client {
     public Plan getPlan() { return plan; }
     public Status getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
+
+    public void suspend() { this.status = Status.SUSPENDED; }
+    public void activate() { this.status = Status.ACTIVE; }
 }
