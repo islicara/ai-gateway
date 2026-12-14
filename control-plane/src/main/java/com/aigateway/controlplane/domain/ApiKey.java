@@ -42,4 +42,5 @@ public class ApiKey {
     public String getKeyHash() { return keyHash; }
     public Instant getRevokedAt() { return revokedAt; }
     public void setRevokedAt(Instant revokedAt) { this.revokedAt = revokedAt; }
+    public Instant getCreatedAt() { return createdAt; }
 }

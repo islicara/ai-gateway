@@ -45,7 +45,7 @@ Grafana runs at http://localhost:3010 (login `admin` / `admin`, local use only) 
 ## Documentation
 
 - [Architecture](docs/architecture.md) and the decision records in [docs/adr](docs/adr)
-- [Evaluation reports](docs/evaluation) and [load testing](docs/load-testing.md)
+- [Evaluation reports](docs/evaluation), [load testing](docs/load-testing.md) and the [admin API reference](docs/admin-api.md)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 - Releases: see the GitHub Releases page
 
