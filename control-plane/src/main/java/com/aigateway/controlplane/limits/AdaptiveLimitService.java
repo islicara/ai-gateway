@@ -20,17 +20,19 @@ public class AdaptiveLimitService {
     private final ClientService clients;
     private final AnomalyScoringService scoring;
     private final LimitStore store;
+    private final ScoreHistoryStore history;
     private final LimitPolicy policy;
     private final AdaptiveLimitProperties properties;
     private final Clock clock;
     private final MeterRegistry registry;
 
     public AdaptiveLimitService(ClientService clients, AnomalyScoringService scoring, LimitStore store,
-                                LimitPolicy policy, AdaptiveLimitProperties properties, Clock clock,
-                                MeterRegistry registry) {
+                                ScoreHistoryStore history, LimitPolicy policy, AdaptiveLimitProperties properties,
+                                Clock clock, MeterRegistry registry) {
         this.clients = clients;
         this.scoring = scoring;
         this.store = store;
+        this.history = history;
         this.policy = policy;
         this.properties = properties;
         this.clock = clock;
@@ -49,6 +51,12 @@ public class AdaptiveLimitService {
         Double previousFactor = previous.map(StoredLimit::factor).orElse(null);
         LimitDecision decision = policy.decide(plan.getRequestsPerMinute(), plan.getBurst(),
                 outcome.score(), previousFactor);
+
+        if (!outcome.alreadyProcessed()) {
+            history.record(clientId, new ScoreEntry(outcome.minute(), outcome.score(),
+                    Boolean.TRUE.equals(outcome.warmingUp()), Boolean.TRUE.equals(outcome.baselineFrozen()),
+                    outcome.overloaded(), decision.factor()));
+        }
 
         if (!decision.restricted()) {
             if (previous.isEmpty()) {
