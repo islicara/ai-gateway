@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "api:generate": "openapi-typescript openapi/admin-api.json -o src/app/api/schema.d.ts"
+    "api:generate": "npx --yes openapi-typescript@7.13.0 openapi/admin-api.json -o src/app/api/schema.d.ts"
   },
   "private": true,
   "packageManager": "npm@12.2.3",
@@ -29,7 +29,6 @@
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.0",
     "jsdom": "^31.0.0",
-    "openapi-typescript": "^7.13.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
