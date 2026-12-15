@@ -19,8 +19,7 @@ export const routes: Routes = [
       },
       {
         path: 'clients',
-        data: { title: 'Clients' },
-        loadComponent: () => import('./pages/placeholder/placeholder').then((m) => m.Placeholder),
+        loadComponent: () => import('./pages/clients/clients').then((m) => m.Clients),
       },
     ],
   },
