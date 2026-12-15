@@ -6,7 +6,8 @@
     "start": "ng serve --proxy-config proxy.conf.json",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "api:generate": "npx --yes openapi-typescript@7.13.0 openapi/admin-api.json -o src/app/api/schema.d.ts"
   },
   "private": true,
   "packageManager": "npm@12.2.3",

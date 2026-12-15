@@ -21,3 +21,7 @@ The control plane exposes an admin API (ADR 012, ADR 014). Operators need a web 
 - No per-user identity or audit trail until a later login mechanism replaces the shared token.
 - Signing in after every reload is accepted for the MVP and is safer than persisting the token.
 - The console needs a reverse proxy in the deployment, which is added in a later phase.
+
+## Amendment (C2)
+
+The console generates TypeScript types only (`openapi-typescript`, MIT, run through `npx` and not installed as a dependency, because its peer range does not yet include TypeScript 6) from `console/openapi/admin-api.json`, and a small hand-written `AdminApi` service uses Angular's `HttpClient` with those types. No generated runtime client is kept. Regenerate with `npm run api:generate` after the spec changes.

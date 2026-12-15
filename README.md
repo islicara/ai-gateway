@@ -223,3 +223,7 @@ Open http://localhost:4200 and sign in with the admin token. The token is kept i
 
 npm test -- --watch=false
 npm run build
+
+### Clients screen
+
+The Clients screen lists clients with search and paging, creates clients, issues API keys (the secret is shown once and is never listed afterwards), lists and revokes keys, and suspends or activates a client. Types come from the admin OpenAPI spec: after the API changes, refresh `console/openapi/admin-api.json` and run `npm run api:generate` in `console/`.
