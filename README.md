@@ -208,3 +208,18 @@ Redis holds a derived copy of the API keys in Postgres. A job (at startup and ev
 
 ## Load test (M10b)
 `loadtest/gateway.js` is a k6 script (steady traffic across 49 clients plus one hot client that should be rate limited). How to run it and how to read the results: `docs/load-testing.md`.
+
+## Console
+
+A web console for the admin API lives in `console/` (Angular, Tailwind CSS). Its architecture and authentication model are in [ADR 015](docs/adr/015-console-architecture.md).
+
+Status: the sign-in screen and the application shell are in place. Overview and Clients are placeholders until the next phases.
+
+Run it against a local control plane (port 8081):
+cd console
+npm ci
+npm start
+Open http://localhost:4200 and sign in with the admin token. The token is kept in memory only, so a page reload asks for it again. The development server proxies `/admin` to the control plane, so no CORS configuration is needed.
+
+npm test -- --watch=false
+npm run build
