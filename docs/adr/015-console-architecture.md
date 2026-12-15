@@ -24,4 +24,4 @@ The control plane exposes an admin API (ADR 012, ADR 014). Operators need a web 
 
 ## Amendment (C2)
 
-The console generates TypeScript types only (`openapi-typescript`, MIT) from `console/openapi/admin-api.json`, and a small hand-written `AdminApi` service uses Angular's `HttpClient` with those types. No generated runtime client is kept. Regenerate with `npm run api:generate` after the spec changes.
+The console generates TypeScript types only (`openapi-typescript`, MIT, run through `npx` and not installed as a dependency, because its peer range does not yet include TypeScript 6) from `console/openapi/admin-api.json`, and a small hand-written `AdminApi` service uses Angular's `HttpClient` with those types. No generated runtime client is kept. Regenerate with `npm run api:generate` after the spec changes.
