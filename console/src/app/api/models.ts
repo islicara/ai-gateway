@@ -12,3 +12,14 @@ export type KeySummary = Required<Omit<Schemas['KeySummary'], 'revokedAt'>> & {
 export type ClientPage = Required<Omit<Schemas['ClientPageResponse'], 'items'>> & {
   items: ClientSummary[];
 };
+export type MinuteStats = Required<Schemas['MinuteStats']>;
+export type ScoreEntry = Required<Schemas['ScoreEntry']>;
+export type LimitView = Required<Omit<Schemas['LimitView'], 'score' | 'minute' | 'action'>> & {
+  score: number | null;
+  minute: number | null;
+  action: string | null;
+};
+export type RestrictedClient = Required<Schemas['RestrictedClient']>;
+export type Overview = Required<Omit<Schemas['OverviewResponse'], 'restrictedClients'>> & {
+  restrictedClients: RestrictedClient[];
+};

@@ -14,12 +14,16 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'overview' },
       {
         path: 'overview',
-        data: { title: 'Overview' },
-        loadComponent: () => import('./pages/placeholder/placeholder').then((m) => m.Placeholder),
+        loadComponent: () => import('./pages/overview/overview').then((m) => m.Overview),
       },
       {
         path: 'clients',
         loadComponent: () => import('./pages/clients/clients').then((m) => m.Clients),
+      },
+      {
+        path: 'clients/:id',
+        loadComponent: () =>
+          import('./pages/client-detail/client-detail').then((m) => m.ClientDetail),
       },
     ],
   },

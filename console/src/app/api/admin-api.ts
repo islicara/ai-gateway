@@ -1,7 +1,17 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ClientPage, ClientResponse, IssuedKey, KeySummary, PlanResponse } from './models';
+import {
+  ClientPage,
+  ClientResponse,
+  IssuedKey,
+  KeySummary,
+  LimitView,
+  MinuteStats,
+  Overview,
+  PlanResponse,
+  ScoreEntry,
+} from './models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
@@ -42,5 +52,31 @@ export class AdminApi {
 
   revokeKey(clientId: string, keyId: string): Promise<unknown> {
     return firstValueFrom(this.http.delete(`/admin/clients/${clientId}/keys/${keyId}`));
+  }
+
+  client(clientId: string): Promise<ClientResponse> {
+    return firstValueFrom(this.http.get<ClientResponse>(`/admin/clients/${clientId}`));
+  }
+
+  limit(clientId: string): Promise<LimitView> {
+    return firstValueFrom(this.http.get<LimitView>(`/admin/clients/${clientId}/limit`));
+  }
+
+  stats(clientId: string, minutes: number): Promise<MinuteStats[]> {
+    const params = new HttpParams().set('minutes', minutes);
+    return firstValueFrom(
+      this.http.get<MinuteStats[]>(`/admin/clients/${clientId}/stats`, { params }),
+    );
+  }
+
+  scoreHistory(clientId: string, minutes: number): Promise<ScoreEntry[]> {
+    const params = new HttpParams().set('minutes', minutes);
+    return firstValueFrom(
+      this.http.get<ScoreEntry[]>(`/admin/clients/${clientId}/score-history`, { params }),
+    );
+  }
+
+  overview(): Promise<Overview> {
+    return firstValueFrom(this.http.get<Overview>('/admin/overview'));
   }
 }

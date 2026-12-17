@@ -227,3 +227,7 @@ npm run build
 ### Clients screen
 
 The Clients screen lists clients with search and paging, creates clients, issues API keys (the secret is shown once and is never listed afterwards), lists and revokes keys, and suspends or activates a client. Types come from the admin OpenAPI spec: after the API changes, refresh `console/openapi/admin-api.json` and run `npm run api:generate` in `console/`.
+
+### Client detail and Overview
+
+The Overview screen shows client counts and the clients that are currently restricted. The client detail screen (`/clients/:id`) shows the current limit, requests and rate-limited requests per minute, and the anomaly score history, with a 15, 30 or 60 minute window. Traffic statistics accept at most 60 minutes, while score history is retained for 180 minutes.
