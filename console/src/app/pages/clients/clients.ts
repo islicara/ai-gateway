@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AdminApi } from '../../api/admin-api';
 import { ClientPage, IssuedKey, KeySummary, PlanResponse } from '../../api/models';
 
@@ -7,6 +8,7 @@ const PAGE_SIZE = 20;
 
 @Component({
   selector: 'app-clients',
+  imports: [RouterLink],
   template: `
     <div class="flex items-center justify-between">
       <h1 class="text-lg font-semibold text-slate-900">Clients</h1>
@@ -92,7 +94,7 @@ const PAGE_SIZE = 20;
         <tbody>
           @for (client of page()?.items ?? []; track client.id) {
             <tr class="border-b border-slate-100">
-              <td class="px-4 py-2 text-slate-900">{{ client.name }}</td>
+              <td class="px-4 py-2 text-slate-900"><a [routerLink]="['/clients', client.id]" class="underline">{{ client.name }}</a></td>
               <td class="px-4 py-2">{{ client.plan }}</td>
               <td class="px-4 py-2">{{ client.status }}</td>
               <td class="px-4 py-2">{{ client.createdAt }}</td>
