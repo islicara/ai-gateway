@@ -216,13 +216,19 @@ A web console for the admin API lives in `console/` (Angular, Tailwind CSS). Its
 Status: the sign-in screen and the application shell are in place. Overview and Clients are placeholders until the next phases.
 
 Run it against a local control plane (port 8081):
+
+```
 cd console
 npm ci
 npm start
+```
+
 Open http://localhost:4200 and sign in with the admin token. The token is kept in memory only, so a page reload asks for it again. The development server proxies `/admin` to the control plane, so no CORS configuration is needed.
 
+```
 npm test -- --watch=false
 npm run build
+```
 
 ### Clients screen
 
@@ -231,3 +237,13 @@ The Clients screen lists clients with search and paging, creates clients, issues
 ### Client detail and Overview
 
 The Overview screen shows client counts and the clients that are currently restricted. The client detail screen (`/clients/:id`) shows the current limit, requests and rate-limited requests per minute, and the anomaly score history, with a 15, 30 or 60 minute window. Traffic statistics accept at most 60 minutes, while score history is retained for 180 minutes.
+
+### Running the console with Docker
+
+With the `apps` profile the console is served on http://localhost:8088 by an nginx container that forwards `/admin` to the control plane, so no CORS is needed (see [ADR 016](docs/adr/016-console-packaging.md)):
+
+```
+docker compose -f deploy/docker-compose.yml --profile apps up --build -d
+```
+
+Sign in with the admin token from `scripts/init-env`. The image is published as `ghcr.io/islicara/ai-gateway-console`. There is no TLS: terminate it in front of the proxy.
