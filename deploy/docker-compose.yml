@@ -91,6 +91,16 @@ services:
       echo:
         condition: service_started
 
+  console:
+    profiles: ["apps"]
+    build:
+      context: ../console
+    ports:
+      - "8088:8080"
+    depends_on:
+      control-plane:
+        condition: service_started
+
 volumes:
   pgdata:
   grafanadata:

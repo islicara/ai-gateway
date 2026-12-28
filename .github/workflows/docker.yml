@@ -20,6 +20,8 @@ jobs:
             context: control-plane
           - name: echo-backend
             context: tools/echo-backend
+          - name: console
+            context: console
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
