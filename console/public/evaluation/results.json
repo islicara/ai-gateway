@@ -1,0 +1,55 @@
+{
+  "scenario": "Simulated 90 minutes of traffic for 45 clients (5 for each of 9 profiles) on a plan of 60 requests per minute with burst 20. Seeds 42 (used for tuning) and 1001 (holdout, never tuned on).\n\nScorer: alpha 0.1, warm-up 10 minutes, z ramp 2.0 to 6.0, relative deviation floor 0.2, freeze at score 0.5 for at most 30 minutes. Limits: activation 0.2, minimum factor 0.1, recovery 0.1 per minute. Sustained overload: demand of at least 2.0 times the plan for 3 consecutive minutes forces the score to 1.",
+  "sections": [
+    {
+      "title": "Seed 42 (tuning)",
+      "headline": {
+        "staticAttackServed": 0.252756,
+        "adaptiveAttackServed": 0.062113,
+        "staticLegitRejected": 0.005134,
+        "adaptiveLegitRejected": 0.018936,
+        "falsePositiveMinutes": 35,
+        "legitMinutes": 2975,
+        "recoveryMinutes": 75
+      },
+      "profiles": [
+        {"name": "steady", "attacker": false, "clients": 5, "maliciousRequests": 0, "staticServed": 0.000000, "adaptiveServed": 0.000000, "meanDetectionDelay": null, "neverDetected": 0, "legitRequests": 13338, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 0, "restrictedMinutes": 0, "falsePositiveMinutes": 0, "recoveryMinutes": 0},
+        {"name": "diurnal", "attacker": false, "clients": 5, "maliciousRequests": 0, "staticServed": 0.000000, "adaptiveServed": 0.000000, "meanDetectionDelay": null, "neverDetected": 0, "legitRequests": 12842, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 0, "restrictedMinutes": 0, "falsePositiveMinutes": 0, "recoveryMinutes": 0},
+        {"name": "growing", "attacker": false, "clients": 5, "maliciousRequests": 0, "staticServed": 0.000000, "adaptiveServed": 0.000000, "meanDetectionDelay": null, "neverDetected": 0, "legitRequests": 14302, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 0, "restrictedMinutes": 0, "falsePositiveMinutes": 0, "recoveryMinutes": 0},
+        {"name": "bursty-legit", "attacker": false, "clients": 5, "maliciousRequests": 0, "staticServed": 0.000000, "adaptiveServed": 0.000000, "meanDetectionDelay": null, "neverDetected": 0, "legitRequests": 9979, "staticRejected": 0.036877, "adaptiveRejected": 0.106223, "clientsRestricted": 5, "restrictedMinutes": 35, "falsePositiveMinutes": 35, "recoveryMinutes": 0},
+        {"name": "burst-attacker", "attacker": true, "clients": 5, "maliciousRequests": 39839, "staticServed": 0.152966, "adaptiveServed": 0.024197, "meanDetectionDelay": 1.000000, "neverDetected": 0, "legitRequests": 8519, "staticRejected": 0.000117, "adaptiveRejected": 0.020542, "clientsRestricted": 5, "restrictedMinutes": 120, "falsePositiveMinutes": 0, "recoveryMinutes": 25},
+        {"name": "scraper", "attacker": true, "clients": 5, "maliciousRequests": 11188, "staticServed": 0.678227, "adaptiveServed": 0.099035, "meanDetectionDelay": 1.000000, "neverDetected": 0, "legitRequests": 6351, "staticRejected": 0.000000, "adaptiveRejected": 0.016218, "clientsRestricted": 5, "restrictedMinutes": 145, "falsePositiveMinutes": 0, "recoveryMinutes": 25},
+        {"name": "credential-stuffer", "attacker": true, "clients": 5, "maliciousRequests": 7988, "staticServed": 0.760516, "adaptiveServed": 0.117677, "meanDetectionDelay": 1.000000, "neverDetected": 0, "legitRequests": 3547, "staticRejected": 0.000000, "adaptiveRejected": 0.006484, "clientsRestricted": 5, "restrictedMinutes": 120, "falsePositiveMinutes": 0, "recoveryMinutes": 25},
+        {"name": "slow-ramp", "attacker": true, "clients": 5, "maliciousRequests": 53452, "staticServed": 0.292973, "adaptiveServed": 0.163605, "meanDetectionDelay": 34.400000, "neverDetected": 0, "legitRequests": 2994, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 5, "restrictedMinutes": 128, "falsePositiveMinutes": 0, "recoveryMinutes": 0},
+        {"name": "abusive-from-start", "attacker": true, "clients": 5, "maliciousRequests": 134855, "staticServed": 0.200920, "adaptiveServed": 0.026732, "meanDetectionDelay": 3.000000, "neverDetected": 0, "legitRequests": 0, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 5, "restrictedMinutes": 435, "falsePositiveMinutes": 0, "recoveryMinutes": 0}
+      ],
+      "mistakeTriggers": {"none": 20, "requests": 15},
+      "recoveryTriggers": {"none": 60, "overload": 5, "requests": 10}
+    },
+    {
+      "title": "Seed 1001 (holdout)",
+      "headline": {
+        "staticAttackServed": 0.253757,
+        "adaptiveAttackServed": 0.062554,
+        "staticLegitRejected": 0.004846,
+        "adaptiveLegitRejected": 0.019759,
+        "falsePositiveMinutes": 35,
+        "legitMinutes": 2975,
+        "recoveryMinutes": 75
+      },
+      "profiles": [
+        {"name": "steady", "attacker": false, "clients": 5, "maliciousRequests": 0, "staticServed": 0.000000, "adaptiveServed": 0.000000, "meanDetectionDelay": null, "neverDetected": 0, "legitRequests": 13405, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 0, "restrictedMinutes": 0, "falsePositiveMinutes": 0, "recoveryMinutes": 0},
+        {"name": "diurnal", "attacker": false, "clients": 5, "maliciousRequests": 0, "staticServed": 0.000000, "adaptiveServed": 0.000000, "meanDetectionDelay": null, "neverDetected": 0, "legitRequests": 12590, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 0, "restrictedMinutes": 0, "falsePositiveMinutes": 0, "recoveryMinutes": 0},
+        {"name": "growing", "attacker": false, "clients": 5, "maliciousRequests": 0, "staticServed": 0.000000, "adaptiveServed": 0.000000, "meanDetectionDelay": null, "neverDetected": 0, "legitRequests": 14401, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 0, "restrictedMinutes": 0, "falsePositiveMinutes": 0, "recoveryMinutes": 0},
+        {"name": "bursty-legit", "attacker": false, "clients": 5, "maliciousRequests": 0, "staticServed": 0.000000, "adaptiveServed": 0.000000, "meanDetectionDelay": null, "neverDetected": 0, "legitRequests": 10059, "staticRejected": 0.034596, "adaptiveRejected": 0.104583, "clientsRestricted": 5, "restrictedMinutes": 35, "falsePositiveMinutes": 35, "recoveryMinutes": 0},
+        {"name": "burst-attacker", "attacker": true, "clients": 5, "maliciousRequests": 39691, "staticServed": 0.153511, "adaptiveServed": 0.024262, "meanDetectionDelay": 1.000000, "neverDetected": 0, "legitRequests": 8698, "staticRejected": 0.000000, "adaptiveRejected": 0.022189, "clientsRestricted": 5, "restrictedMinutes": 120, "falsePositiveMinutes": 0, "recoveryMinutes": 25},
+        {"name": "scraper", "attacker": true, "clients": 5, "maliciousRequests": 11025, "staticServed": 0.687619, "adaptiveServed": 0.100499, "meanDetectionDelay": 1.000000, "neverDetected": 0, "legitRequests": 6496, "staticRejected": 0.000000, "adaptiveRejected": 0.020474, "clientsRestricted": 5, "restrictedMinutes": 145, "falsePositiveMinutes": 0, "recoveryMinutes": 25},
+        {"name": "credential-stuffer", "attacker": true, "clients": 5, "maliciousRequests": 7924, "staticServed": 0.768425, "adaptiveServed": 0.120394, "meanDetectionDelay": 1.000000, "neverDetected": 0, "legitRequests": 3470, "staticRejected": 0.000288, "adaptiveRejected": 0.012968, "clientsRestricted": 5, "restrictedMinutes": 120, "falsePositiveMinutes": 0, "recoveryMinutes": 25},
+        {"name": "slow-ramp", "attacker": true, "clients": 5, "maliciousRequests": 53265, "staticServed": 0.296780, "adaptiveServed": 0.165550, "meanDetectionDelay": 34.200000, "neverDetected": 0, "legitRequests": 2898, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 5, "restrictedMinutes": 129, "falsePositiveMinutes": 0, "recoveryMinutes": 0},
+        {"name": "abusive-from-start", "attacker": true, "clients": 5, "maliciousRequests": 135048, "staticServed": 0.200632, "adaptiveServed": 0.026694, "meanDetectionDelay": 3.000000, "neverDetected": 0, "legitRequests": 0, "staticRejected": 0.000000, "adaptiveRejected": 0.000000, "clientsRestricted": 5, "restrictedMinutes": 435, "falsePositiveMinutes": 0, "recoveryMinutes": 0}
+      ],
+      "mistakeTriggers": {"none": 20, "requests": 15},
+      "recoveryTriggers": {"none": 60, "overload": 5, "requests": 10}
+    }
+  ]
+}

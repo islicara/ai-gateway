@@ -35,6 +35,9 @@ jobs:
         run: npm run build
       - name: Test
         run: npm test -- --watch=false
+      - name: Evaluation copy matches the generated report
+        working-directory: .
+        run: cmp console/public/evaluation/results.json docs/evaluation/4-sustained-overload.json
   smoke:
     runs-on: ubuntu-latest
     needs: build
