@@ -31,6 +31,7 @@ class EvaluationTest {
     void adaptiveLimiterBlocksAttacksWithoutPunishingLegitimateTraffic() throws IOException {
         Map<String, Summary> sections = sections();
         write(ReportBuilder.build(scenario(), sections));
+        writeJson(ReportJson.build(scenario(), sections));
 
         sections.forEach((title, summary) -> {
             assertThat(summary.adaptiveAttackServedShare()).as(title)
@@ -56,6 +57,12 @@ class EvaluationTest {
                 .isEqualTo(ReportBuilder.build(scenario(), sections()));
     }
 
+    @Test
+    void jsonReportIsDeterministic() {
+        String first = ReportJson.build(scenario(), sections());
+        assertThat(first).isEqualTo(ReportJson.build(scenario(), sections()));
+        assertThat(first).contains("\"sections\"").contains("\"adaptiveAttackServed\"");
+    }
     private static Map<String, Summary> sections() {
         Map<String, Summary> sections = new LinkedHashMap<>();
         sections.put("Seed " + TUNING_SEED + " (tuning)", evaluate(TUNING_SEED));
@@ -85,6 +92,18 @@ class EvaluationTest {
                 + " times the plan for " + OVERLOAD_PROPERTIES.minutes() + " consecutive minutes forces the score to 1.";
     }
 
+    private static void writeJson(String json) throws IOException {
+        String configured = System.getProperty("evaluation.output");
+        String markdown = configured != null ? configured : "target/evaluation-report.md";
+        Path output = Path.of(markdown.endsWith(".md")
+                ? markdown.substring(0, markdown.length() - 3) + ".json"
+                : markdown + ".json");
+        Path parent = output.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        Files.writeString(output, json);
+    }
     private static void write(String report) throws IOException {
         String configured = System.getProperty("evaluation.output");
         Path output = Path.of(configured != null ? configured : "target/evaluation-report.md");
