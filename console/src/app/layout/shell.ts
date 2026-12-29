@@ -24,6 +24,12 @@ import { Session } from '../core/auth/session';
                 class="text-slate-600 hover:text-slate-900"
                 >Clients</a
               >
+              <a
+                routerLink="/evaluation"
+                routerLinkActive="font-medium text-slate-900"
+                class="text-slate-600 hover:text-slate-900"
+                >Evaluation</a
+              >
             </nav>
           </div>
           <button
